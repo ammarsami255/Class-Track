@@ -22,11 +22,26 @@ abstract interface class AttendanceRepository {
 
   Future<AttendanceSession?> getSession(String sessionId);
 
+  Future<List<AttendanceSession>> fetchClassSessions({
+    required String classId,
+    required String teacherId,
+  });
+
   Stream<AttendanceSession?> watchSession(String sessionId);
 
   Stream<List<AttendanceRecord>> watchSessionAttendanceRecords({
     required String sessionId,
     required String teacherId,
+  });
+
+  Future<List<AttendanceRecord>> fetchSessionAttendanceRecords({
+    required String sessionId,
+    required String teacherId,
+  });
+
+  Future<List<AttendanceRecord>> fetchStudentClassAttendanceRecords({
+    required String classId,
+    required String studentId,
   });
 
   Future<AttendanceRecord?> getStudentSessionRecord({

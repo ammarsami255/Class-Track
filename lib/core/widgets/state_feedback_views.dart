@@ -8,8 +8,15 @@ import 'app_buttons.dart';
 /// Calm inline error banner for validation or repository failures.
 class AppErrorBanner extends StatelessWidget {
   final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
-  const AppErrorBanner({super.key, required this.message});
+  const AppErrorBanner({
+    super.key,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -31,11 +38,29 @@ class AppErrorBanner extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text(
-              message,
-              style: AppTypography.bodyMd.copyWith(
-                color: AppColors.onErrorContainer,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  message,
+                  style: AppTypography.bodyMd.copyWith(
+                    color: AppColors.onErrorContainer,
+                  ),
+                ),
+                if (actionLabel != null && onAction != null) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xs),
+                  TextButton(
+                    onPressed: onAction,
+                    style: TextButton.styleFrom(
+                      foregroundColor: AppColors.primary,
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(actionLabel!, style: AppTypography.labelMd),
+                  ),
+                ],
+              ],
             ),
           ),
         ],

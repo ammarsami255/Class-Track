@@ -1,4 +1,4 @@
-# ClassTrack — UI/UX Design System and 13-Screen Mapping
+# ClassTrack — UI/UX Design System and 15-Screen Mapping
 
 This document is the UI/UX implementation reference for all frontend agents working on **ClassTrack**.
 
@@ -42,30 +42,32 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 ### Shared Reusable Flutter Widgets Already Available (`lib/core/widgets/`)
 - `AppBottomNavBar` (`app_bottom_nav_bar.dart`): 2-tab footer (`Classes`, `Profile`).
 - `AppPrimaryButton` & `AppSecondaryButton` (`app_buttons.dart`): Amber-Gold primary & outlined dark-surface secondary buttons (`48px` / `44px` min height).
-- `AppGroupedCard` (`app_grouped_card.dart`), `AppStatusBadge` (`app_status_badge.dart`), `AppTextField` (`app_text_field.dart`), `NctuLogoMark` (`nctu_logo_mark.dart`), `AppErrorBanner` / `AppLoadingView` / `AppErrorStateView` (`state_feedback_views.dart`).
+- `AppGroupedCard` (`app_grouped_card.dart`), `AppStatusBadge` (`app_status_badge.dart`), `AppTextField` (`app_text_field.dart`), `NctuLogoMark` (`nctu_logo_mark.dart`), `AppErrorBanner` / `AppLoadingView` / `AppErrorStateView` (`state_feedback_views.dart`), `HistoryFilterTabs` (`lib/features/class_history/views/widgets/history_filter_tabs.dart`).
 
 ### Design Documentation Note (Verified Gap)
 `classtrack_nctu_design_system.md` references separate `components/*.html` files, which **do not exist** in `stitch_classtrack_mobile_app_ui_ux_design/`. Instead, shared UI components are implemented inline across the 13 `*/code.html` files with `data-component-id` attributes.
 
 ---
 
-## 2. Complete Mapping of All 13 Stitch Design Folders
+## 2. Complete Mapping of All 15 Stitch Design Folders
 
 | # | Stitch Folder (`stitch_classtrack_mobile_app_ui_ux_design/...`) | Role(s) | Related Assignment Reqs | Current / Target Flutter Feature | Current Migration Status |
 |---|---|---|---|---|---|
-| 01 | `01_authentication/code.html` | Teacher & Student | `FR1`, `FR9`, `P5`, `P8` | `lib/features/authentication/` (`AuthenticationScreen`) | **Implemented** (`AnimatedContainer` tabs & role selector) |
-| 02 | `02_profile_identity/code.html` | Teacher & Student | `FR1`, `NFR3`, Report Student Name/ID visibility (`p. 2`) | `lib/features/profile_identity/` (`ProfileIdentityScreen`) | **Implemented UI** (`MockDevicePermissionsService` used instead of live OS status) |
+| 01 | `01_authentication/code.html` | Teacher & Student | `FR1`, `FR9`, `P5`, `P8` | `lib/features/authentication/` (`AuthenticationScreen`) | **Implemented** (`AnimatedContainer` tabs & role selector; routes Student -> `08`) |
+| 02 | `02_profile_identity/code.html` | Teacher & Student | `FR1`, `NFR3`, Report Student Name/ID visibility (`p. 2`) | `lib/features/profile_identity/` (`ProfileIdentityScreen`, `NativeDevicePermissionsService`) | **Implemented** (Live OS `permission_handler` wired in `AppProviders.create()`) |
 | 03 | `03_teacher_classes_home/code.html` | Teacher | `FR2`, `NFR4` | `lib/features/teacher_classes/` (`TeacherClassesHomeScreen`, `CreateClassDialog`) | **Implemented** |
-| 04 | `04_class_details/code.html` | Teacher | `FR2`, `FR3` (Launch entry) | `lib/features/class_details/` (`ClassDetailsScreen`, `ProjectorQrDialog`) | **Implemented** (`Launch Session` CTA wired to `05`) |
-| 05 | `05_start_attendance_session/code.html` | Teacher | `FR3`, `FR6`, `P5` (`AnimatedSwitcher` + `AnimatedContainer`) | `lib/features/attendance/` (`StartSessionScreen`, `StartSessionViewModel`, `LocationService`) | **Implemented** (Confirmation dialog shown on start until `07` is built) |
-| 06 | `06_quiz_editor/code.html` | Teacher | `FR5`, `P6` (if Cloud AI chosen) | `lib/features/quiz/` (`QuizEditorScreen`, `QuizEditorViewModel`, `QuizDraft`) | **Implemented** (`Q1`–`Q5` stepper & `5/5` save complete) |
-| 07 | `07_live_attendance_dashboard/code.html` | Teacher | `FR7`, `FR8`, `NFR4` | `lib/features/attendance/` (needs Live Dashboard VM & View) | **Not implemented UI** (Firestore stream methods exist in repos) |
-| 08 | `08_student_classes_home/code.html` | Student | `FR2`, `FR4`, `FR5` | `lib/features/student_classes/` (NEW module needed) | **Not implemented** |
-| 09 | `09_qr_code_scanner/code.html` | Student | `FR2`, `P6` (ML Kit QR), `NFR3` | `lib/features/qr_scanner/` (NEW module needed) | **Not implemented** |
-| 10 | `10_mode_1_location_punch_in/code.html` | Student | `FR4`, `FR6`, `P5` (`AnimationController` ring + `AnimatedSwitcher`), `NFR3` | `lib/features/attendance/` (needs Punch-In VM & View) | **Not implemented UI** (`GeoPointData` Haversine & `AttendanceRepository` exist) |
-| 11 | `11_mode_2_location_quiz/code.html` | Student | `FR5`, `FR6`, `NFR2` | `lib/features/quiz/` (needs Location Quiz VM & View) | **Not implemented UI** (Models & repos exist) |
-| 12 | `12_quiz_result/code.html` | Student | `FR5`, `FR8` | `lib/features/quiz/` (needs Quiz Result View/VM) | **Not implemented UI** (`QuizSubmission` model exists) |
-| 13 | `13_error_edge_cases/code.html` | Teacher & Student | `NFR3`, `FR4`, `FR6`, `Task No.02` (`Q10`) | `lib/core/widgets/` + dedicated error state screens/routes | **Partially implemented** (basic `AppErrorStateView` exists; 6 OS/session cards missing) |
+| 04 | `04_class_details/code.html` (`04_class_details.html`) | Teacher | `FR2`, `FR3`, `FR8` | `lib/features/class_details/` (`ClassDetailsScreen`, `ProjectorQrDialog`) | **Implemented** (`Launch Session` -> `05`; `Session & Quiz History` -> `14`; active session `Open Live Attendance Dashboard` -> `07`) |
+| 05 | `05_start_attendance_session/code.html` | Teacher | `FR3`, `FR6`, `P5` (`AnimatedSwitcher` + `AnimatedContainer`) | `lib/features/attendance/` (`StartSessionScreen`, `StartSessionViewModel`, `LocationService`) | **Implemented** (Navigates directly to `07_live_attendance_dashboard`) |
+| 06 | `06_quiz_editor/code.html` | Teacher | `FR5`, `P6` (if Cloud AI chosen) | `lib/features/quiz/` (`QuizEditorScreen`, `QuizEditorViewModel`, `QuizSettingsSheet`) | **Implemented** (`1..50` Qs, 6 types, Settings, & Preview) |
+| 07 | `07_live_attendance_dashboard/code.html` | Teacher | `FR7`, `FR8`, `NFR4` | `lib/features/attendance/` (`LiveAttendanceDashboardScreen`, `LiveDashboardViewModel`) | **Implemented** (Real-time streams + `FR8` close unlock) |
+| 08 | `08_student_classes_home/code.html` (`08_student_classes_home.html`) | Student | `FR2`, `FR4`, `FR5` | `lib/features/student_classes/` (`StudentClassesHomeScreen`, `StudentClassesViewModel`, `StudentEnrolledClassItem`) | **Implemented** (`StudentWorkspaceShell`, active `Open Session` + `History` -> `10`/`11`/`15`, clickable idle cards -> `15`, `Join Class` modal) |
+| 09 | `09_qr_code_scanner/code.html` | Student | `FR2`, `P6` (ML Kit QR), `NFR3` | `lib/features/qr_scanner/` (`QrCodeScannerScreen`, `QrScannerViewModel`, `mobile_scanner`) | **Implemented** (ML Kit barcode scanner, torch toggle, `CODE DETECTED`, camera denial recovery) |
+| 10 | `10_mode_1_location_punch_in/code.html` | Student | `FR4`, `FR6`, `P5` (`AnimationController` ring + `AnimatedContainer`), `NFR3` | `lib/features/attendance/` (`Mode1LocationPunchInScreen`, `Mode1PunchInViewModel`) | **Implemented** (Explicit `AnimationController` countdown ring + all 5 states + GPS telemetry) |
+| 11 | `11_mode_2_location_quiz/code.html` | Student | `FR5`, `FR6`, `NFR2` | `lib/features/quiz/` (`LocationQuizScreen`, `LocationQuizViewModel`) | **Implemented** (Adaptive 6-type quiz, duplicate `FR6` guard, `watchSession` expiry, inline GPS & Screen 13 recovery; from `08` or `06` Preview) |
+| 12 | `12_quiz_result/code.html` | Student | `FR5`, `FR8` | `lib/features/quiz/` (`QuizResultScreen`) | **Implemented** (Marks, %, pending-review badge, answer/explanation cards, empty breakdown fallback) |
+| 13 | `13_error_edge_cases/code.html` | Teacher & Student | `NFR3`, `FR4`, `FR6`, `Task No.02` (`Q10`) | `lib/features/error_edge_cases/` (`ErrorEdgeCaseView`, `ErrorEdgeCaseScreen`, `ErrorEdgeCaseViewModel`) | **Implemented** (All 6 recovery states: `GPS Off`, `GPS Denied`, `GPS Permanent`, `Camera Denied`, `No Internet`, `Expired` + Screen 11 & `AppRoutes.errorEdgeCase` wiring) |
+| 14 | `14_teacher_class_history/code.html` | Teacher | `FR2`, `FR7`, `FR8` | `lib/features/class_history/` (`TeacherClassHistoryScreen`, `TeacherClassHistoryViewModel`) | **Implemented** (Summary strip, `All/Quizzes/Punch-In` filter, expandable breakdowns, links to `07`) |
+| 15 | `15_student_class_history/code.html` | Student | `FR2`, `FR5`, `FR6` | `lib/features/class_history/` (`StudentClassHistoryScreen`, `StudentClassHistoryViewModel`) | **Implemented** (Personal attendance & quiz avg, filter tabs, `PRESENT`/`REJECTED`/`ABSENT` cards, `Review Answers` -> `12`) |
 
 ---
 
@@ -74,19 +76,18 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 ### `01_authentication` (`01_authentication/code.html`)
 - **Purpose & Role:** Sign In / Sign Up & Role selection (`Student` / `Teacher`).
 - **UI Elements & Assets:** Inline SVG NCTU crest (`NctuLogoMark`), Sign In / Sign Up segmented toggle, Student / Teacher role selection cards, conditional `Full Name` & `Student ID` / `Staff ID` inputs on Sign Up, `Email` + `Password` (with visibility toggle) + `Forgot password?` action, footer (`Academic Term 2026/27`, `v2.4`).
-- **Dependencies:** `AuthenticationViewModel` -> routes Teacher to `TeacherWorkspaceShell` (`03`) and Student to Student Home (`08`, currently placeholder `Profile`).
+- **Dependencies:** `AuthenticationViewModel` -> routes Teacher to `TeacherWorkspaceShell` (`03`) and Student to `StudentWorkspaceShell` (`08`).
 
 ### `02_profile_identity` (`02_profile_identity/code.html`)
-- **Purpose & Role:** Shared user identity, NCTU Academic ID card (satisfies screenshot proof requirement), OS Permissions status (`Location Services`, `Camera Access` with `GRANTED` badge), `Sign Out` button, 2-tab bottom nav (`Classes`, `Profile`).
-- **UI Gap to Fix:** Bind `DevicePermissionsService` to live `geolocator`/`permission_handler` state instead of `MockDevicePermissionsService`.
+- **Purpose & Role:** Shared user identity, NCTU Academic ID card (satisfies screenshot proof requirement), OS Permissions status (`Location Services`, `Camera Access` with `GRANTED`/`DENIED` badge), `Sign Out` button, 2-tab bottom nav (`Classes`, `Profile`).
+- **Implementation Note:** Production `AppProviders.create()` injects `NativeDevicePermissionsService` (`permission_handler: ^13.0.2`), while `createForTesting()` uses `MockDevicePermissionsService`.
 
 ### `03_teacher_classes_home` (`03_teacher_classes_home/code.html`)
 - **Purpose & Role:** Teacher dashboard displaying teacher identity header (`Dr. Karim El-Sayed · Teacher · FAC-1042`), `My Classes`, `+ Create Class` button, class cards (e.g., `CS402` with live `01:18` countdown badge & `34 students`, `IT310`, `SE204`), `create-class-modal` (`Course Code`, `Course Name`, `Section`), and 2-tab bottom nav.
 - **Note:** Flutter implementation (`TeacherClassesHomeScreen`, `CreateClassDialog`) uses live Firestore data (`ClassRepository`) rather than hardcoded counts.
 
-### `04_class_details` (`04_class_details/code.html`)
-- **Purpose & Role:** Teacher class management screen showing `< Classes` back header, course banner (`CS402 · Mobile Programming II`), QR frame (`qr_flutter`), `Join Code: CT-8492` with `Copy`/`Copied` feedback, `Share` and `Projector` buttons, `Enrolled Students` roster, and sticky `Launch Session` CTA.
-- **Remaining Gap:** Connect `Launch Session` CTA to `05_start_attendance_session` route with `classId` / class details.
+### `04_class_details` (`04_class_details/code.html` & `04_class_details.html`)
+- **Purpose & Role:** Teacher class management screen showing `< Classes` back header, course banner (`CS402 · Mobile Programming II`), QR frame (`qr_flutter`), `Join Code: CT-8492` with `Copy`/`Copied` feedback, `Share` and `Projector` buttons, `Session & Quiz History` navigation card (`Icons.history`, live summary subtitle from `AttendanceRepository`, `Icons.chevron_right`) -> `14_teacher_class_history`, `Enrolled Students` roster, and sticky `Launch Session` CTA -> `05_start_attendance_session` (plus `Open Live Attendance Dashboard` -> `07` while active).
 
 ### `05_start_attendance_session` (`05_start_attendance_session/code.html`)
 - **Purpose & Role:** Teacher configures and launches a **120-second (`02:00`)** attendance session.
@@ -116,12 +117,12 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
   - `Attendance` list: student rows styled with `PRESENT`, `REJECTED` (`Outside Xm`), and `ABSENT`.
   - `Quiz Results` panel: honors `FR8` by locking full score breakdown until session closes/expires (with `End Session & View Results` CTA and live submission count), then displaying Class Average card, 4-row Score Distribution (`5/5`, `4/5`, `3/5`, `<=2/5` for 5-pt quizzes or percentage tiers for dynamic-mark quizzes), pending manual essay note if applicable, and per-student scores.
 
-### `08_student_classes_home` (`08_student_classes_home/code.html`)
+### `08_student_classes_home` (`08_student_classes_home/code.html` & `08_student_classes_home.html`)
 - **Purpose & Role:** Main workspace `Classes` tab for Students.
 - **UI Elements & Interactions:**
   - Identity header (`Tariq Mansour · Student · 20231408` — dynamic logged-in student, never hardcoded), title `Enrolled Classes`, `+ Join Class` trigger.
-  - Active session highlight card (`CS402`, `SESSION ACTIVE · 01:38`, mode & radius subtitle e.g. `Mode 1 · 25m`, CTA `Open Attendance Session` -> routes to `10` or `11` depending on session `mode`).
-  - Idle enrolled class cards (`IT310`, `SE204`) showing attendance metrics where available.
+  - Active session highlight card (`CS402`, `SESSION ACTIVE · 01:38`, mode & radius subtitle e.g. `Mode 1 · 25m`, dual horizontal CTAs: primary `Open Session` -> routes to `10` or `11` depending on session `mode`, plus secondary `History` -> routes to `15_student_class_history`).
+  - Idle enrolled class cards (`IT310`, `SE204`) wrapped in `InkWell` -> routes to `15_student_class_history`, displaying trailing `Icons.chevron_right` and `{percent}% attendance · History`.
   - Modal bottom sheet (`join-sheet`): two options — `Scan Class QR Code` (opens `09_qr_code_scanner`) and `Enter Join Code Manually` (`CT-XXXX` calling `EnrollmentRepository.joinClassByCode()`).
   - 2-tab bottom nav (`Classes`, `Profile`).
 
@@ -152,7 +153,7 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
   - Sticky elevated header: `$courseCode · $quizTitle`, live countdown (`MM:SS`), distance status pill (`18m / 25m · Inside area` or `Preview Mode · Scoring active`), dynamic progress counter (`$answered of $total answered`).
   - Adaptive scrollable question cards rendering MCQ (single-radio or multi-select checkboxes, optional option randomization), True/False cards, Short Answer field, multi-line Essay area, Fill-in-the-Blanks inputs, and Matching pair dropdowns, plus optional image attachment preview.
   - Sticky footer CTA (`Submit Quiz & Attendance` or `Submit Preview`), **disabled until all questions are answered and session is unexpired**, validating GPS location/expiry on live submit and transitioning to `12_quiz_result`.
-- **Dependencies:** Student home (`08_student_classes_home`) is still pending to trigger live Mode 2 attempts directly from enrolled classes.
+- **Dependencies:** Launched live from `StudentClassesHomeScreen` (`08`) when an active Mode 2 session is present, or from Quiz Editor (`06`) `Preview`.
 
 ### `12_quiz_result` (`12_quiz_result/code.html`)
 - **Purpose & Role:** Displays immediate Mode 2 dynamic score, mark breakdown, manual essay review status, and attendance verification outcome (`QuizResultScreen`).
@@ -162,11 +163,27 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
   - Return footer CTA (`Back to Quiz Editor` in preview mode, `Return to Classes` in live mode).
 
 ### `13_error_edge_cases` (`13_error_edge_cases/code.html`)
-- **Purpose & Role:** Standardized native mobile recovery states across all 6 failure scenarios (`NFR3`, `FR4`, `FR6`, `Task No.02 Q10`).
-- **6 Required States & Primary Recovery Actions:**
-  1. **GPS Off (`Location Services Disabled`)** -> `Enable Location` (opens OS location settings).
-  2. **GPS Denied (`Location Permission Denied`)** -> `Enable Location` (re-requests runtime permission).
-  3. **GPS Permanent (`Location Permission Required`)** -> `Open App Settings` (calls `openAppSettings()`).
-  4. **Camera Denied (`Camera Permission Denied`)** -> `Open App Settings`.
-  5. **No Internet (`No Internet Connection`)** -> `Retry`.
-  6. **Expired (`Session Expired`)** -> `Return to Classes`.
+- **Purpose & Role:** Standardized native mobile recovery states across all 6 failure scenarios (`NFR3`, `FR4`, `FR6`, `Task No.02 Q10`), implemented via `SystemErrorCase`, `ErrorEdgeCaseViewModel`, reusable `ErrorEdgeCaseView`, and standalone `ErrorEdgeCaseScreen` (`AppRoutes.errorEdgeCase`) plus Screen 11 integration.
+- **6 Implemented States & Primary Recovery Actions:**
+  1. **GPS Off (`Location Services Disabled`)** -> `Enable Location` (`LocationService.openLocationSettings()`).
+  2. **GPS Denied (`Location Permission Denied`)** -> `Enable Location` (`DevicePermissionsService.requestPermission(location)`).
+  3. **GPS Permanent (`Location Permission Required`)** -> `Open App Settings` (`LocationService.openAppSettings()`).
+  4. **Camera Denied (`Camera Permission Denied`)** -> `Open App Settings` (`LocationService.openAppSettings()`).
+  5. **No Internet (`No Internet Connection`)** -> `Retry` (triggers retry callback).
+  6. **Expired (`Session Expired`)** -> `Return to Classes` (`Navigator.pop()`).
+
+### `14_teacher_class_history` (`14_teacher_class_history/code.html`)
+- **Purpose & Role:** Teacher past-sessions & quiz summary history for a class (`TeacherClassHistoryScreen`, `TeacherClassHistoryViewModel`), opened from `ClassDetailsScreen` (`04`).
+- **UI Elements & Interactions:**
+  - Contextual header: `< {courseCode}` back link, `{teacherName} · {academicId}`, `Session History`, and `{courseCode} · {courseName} · {section}` subtitle.
+  - 3-column summary metric strip (`Sessions`, `Attendance`, `Quiz Avg`) computed strictly from actual repository sessions, attendance records, and quiz submissions.
+  - `HistoryFilterTabs` (`All (N)`, `Quizzes (N)`, `Punch-In (N)`).
+  - Chronological expandable session cards (`MODE 2 · QUIZ` / `MODE 1` badge, `Present · Rejected · Absent` counts, right quiz average or attendance %, expandable student breakdown rows, and `View full session breakdown ->` navigating to `07_live_attendance_dashboard`).
+
+### `15_student_class_history` (`15_student_class_history/code.html`)
+- **Purpose & Role:** Student personal attendance & quiz history for a specific class (`StudentClassHistoryScreen`, `StudentClassHistoryViewModel`), opened from active (`History` button) or idle cards on `StudentClassesHomeScreen` (`08`).
+- **UI Elements & Interactions:**
+  - Contextual header: `< Classes` back link, `{studentName} · {academicId}`, `Class History`, and `{courseCode} · {courseName} · {section}` subtitle.
+  - 2-column personal summary tiles (`Attendance`: `attended / countable · %`, `Quiz Average`: `avg / total · %` or `—`).
+  - `HistoryFilterTabs` (`All (N)`, `Quizzes (N)`, `Punch-In (N)`).
+  - Chronological session cards showing `PRESENT`, `REJECTED`, `ABSENT`, or live `ACTIVE` badge; Mode 2 cards with a submission display `Quiz Score: X / Y (pct%)` + `Review Answers` -> opens `12_quiz_result` (`QuizResultScreen`), while Mode 1 / unsubmitted rows display mode & radius metadata.

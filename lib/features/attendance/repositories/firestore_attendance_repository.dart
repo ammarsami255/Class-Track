@@ -103,6 +103,24 @@ class FirestoreAttendanceRepository implements AttendanceRepository {
   }
 
   @override
+  Future<List<AttendanceSession>> fetchClassSessions({
+    required String classId,
+    required String teacherId,
+  }) async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _sessions
+        .where('classId', isEqualTo: classId)
+        .where('teacherId', isEqualTo: teacherId)
+        .orderBy('startTime', descending: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+              AttendanceSession.fromMap(doc.data(), documentId: doc.id),
+        )
+        .toList(growable: false);
+  }
+
+  @override
   Stream<AttendanceSession?> watchSession(String sessionId) {
     return _sessions.doc(sessionId).snapshots().map((
       DocumentSnapshot<Map<String, dynamic>> doc,
@@ -130,6 +148,42 @@ class FirestoreAttendanceRepository implements AttendanceRepository {
               )
               .toList(growable: false);
         });
+  }
+
+  @override
+  Future<List<AttendanceRecord>> fetchSessionAttendanceRecords({
+    required String sessionId,
+    required String teacherId,
+  }) async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _records
+        .where('sessionId', isEqualTo: sessionId)
+        .where('teacherId', isEqualTo: teacherId)
+        .orderBy('timestamp', descending: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+              AttendanceRecord.fromMap(doc.data(), documentId: doc.id),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<AttendanceRecord>> fetchStudentClassAttendanceRecords({
+    required String classId,
+    required String studentId,
+  }) async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _records
+        .where('classId', isEqualTo: classId)
+        .where('studentId', isEqualTo: studentId)
+        .orderBy('timestamp', descending: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+              AttendanceRecord.fromMap(doc.data(), documentId: doc.id),
+        )
+        .toList(growable: false);
   }
 
   @override

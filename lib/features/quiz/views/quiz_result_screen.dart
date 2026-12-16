@@ -51,6 +51,7 @@ class QuizResultScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       bottomNavigationBar: _StickyResultFooter(
         isPreviewMode: args.isPreviewMode,
+        customReturnLabel: args.returnButtonLabel,
         onReturnPressed: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
@@ -208,7 +209,22 @@ class QuizResultScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
 
-                  ...List<Widget>.generate(args.questions.length, (int index) {
+                  if (args.questions.isEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: AppRadii.lgRadius,
+                        border: Border.all(color: AppColors.outlineVariant),
+                      ),
+                      child: Text(
+                        'Detailed question breakdown is unavailable for this submission.',
+                        style: AppTypography.bodySm,
+                      ),
+                    )
+                  else
+                    ...List<Widget>.generate(args.questions.length, (int index) {
                     final QuizQuestion question = args.questions[index];
                     final QuizQuestionAnswer? answer = submission
                         .answerForQuestion(
@@ -467,15 +483,20 @@ class _AmberStatusBadge extends StatelessWidget {
 
 class _StickyResultFooter extends StatelessWidget {
   final bool isPreviewMode;
+  final String? customReturnLabel;
   final VoidCallback onReturnPressed;
 
   const _StickyResultFooter({
     required this.isPreviewMode,
+    this.customReturnLabel,
     required this.onReturnPressed,
   });
 
   @override
   Widget build(BuildContext context) {
+    final String label =
+        customReturnLabel ??
+        (isPreviewMode ? 'Back to Quiz Editor' : 'Return to Classes');
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.background,
@@ -491,7 +512,7 @@ class _StickyResultFooter extends StatelessWidget {
             AppSpacing.md,
           ),
           child: AppPrimaryButton(
-            label: isPreviewMode ? 'Back to Quiz Editor' : 'Return to Classes',
+            label: label,
             onPressed: onReturnPressed,
           ),
         ),

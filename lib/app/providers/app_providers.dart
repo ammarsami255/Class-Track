@@ -10,6 +10,7 @@ import '../../features/attendance/repositories/attendance_repository.dart';
 import '../../features/attendance/repositories/firestore_attendance_repository.dart';
 import '../../features/attendance/repositories/mock_attendance_repository.dart';
 import '../../features/attendance/viewmodels/live_dashboard_viewmodel.dart';
+import '../../features/attendance/viewmodels/mode_1_punch_in_viewmodel.dart';
 import '../../features/attendance/viewmodels/start_session_viewmodel.dart';
 import '../../features/authentication/repositories/auth_repository.dart';
 import '../../features/authentication/repositories/firebase_auth_repository.dart';
@@ -19,6 +20,9 @@ import '../../features/class_details/repositories/enrollment_repository.dart';
 import '../../features/class_details/repositories/firestore_enrollment_repository.dart';
 import '../../features/class_details/repositories/mock_enrollment_repository.dart';
 import '../../features/class_details/viewmodels/class_details_viewmodel.dart';
+import '../../features/class_history/viewmodels/student_class_history_viewmodel.dart';
+import '../../features/class_history/viewmodels/teacher_class_history_viewmodel.dart';
+import '../../features/error_edge_cases/viewmodels/error_edge_case_viewmodel.dart';
 import '../../features/profile_identity/repositories/firebase_profile_repository.dart';
 import '../../features/profile_identity/repositories/mock_profile_repository.dart';
 import '../../features/profile_identity/repositories/profile_repository.dart';
@@ -26,11 +30,13 @@ import '../../features/profile_identity/repositories/user_repository.dart';
 import '../../features/profile_identity/repositories/firestore_user_repository.dart';
 import '../../features/profile_identity/repositories/mock_user_repository.dart';
 import '../../features/profile_identity/viewmodels/profile_viewmodel.dart';
+import '../../features/qr_scanner/viewmodels/qr_scanner_viewmodel.dart';
 import '../../features/quiz/repositories/firestore_quiz_repository.dart';
 import '../../features/quiz/repositories/mock_quiz_repository.dart';
 import '../../features/quiz/repositories/quiz_repository.dart';
 import '../../features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import '../../features/quiz/viewmodels/quiz_editor_viewmodel.dart';
+import '../../features/student_classes/viewmodels/student_classes_viewmodel.dart';
 import '../../features/teacher_classes/repositories/class_repository.dart';
 import '../../features/teacher_classes/repositories/firestore_class_repository.dart';
 import '../../features/teacher_classes/repositories/mock_class_repository.dart';
@@ -54,7 +60,7 @@ abstract final class AppProviders {
     final FirebaseFirestore firestore = FirebaseFirestore.instance;
 
     final DevicePermissionsService resolvedPermissions =
-        permissionsService ?? MockDevicePermissionsService();
+        permissionsService ?? NativeDevicePermissionsService();
     final LocationService resolvedLocation =
         locationService ?? GeolocatorLocationService();
     final UserRepository resolvedUserRepo =
@@ -78,6 +84,7 @@ abstract final class AppProviders {
         quizRepository ?? FirestoreQuizRepository(firestore);
 
     return _buildProviders(
+      permissionsService: resolvedPermissions,
       locationService: resolvedLocation,
       authRepository: resolvedAuthRepo,
       userRepository: resolvedUserRepo,
@@ -130,11 +137,12 @@ abstract final class AppProviders {
           simulatedLatency: simulatedLatency,
         );
     final AttendanceRepository resolvedAttendanceRepo =
-        attendanceRepository ?? MockAttendanceRepository();
+        attendanceRepository ?? MockAttendanceRepository(resolvedStore);
     final QuizRepository resolvedQuizRepo =
         quizRepository ?? MockQuizRepository();
 
     return _buildProviders(
+      permissionsService: resolvedPermissions,
       locationService: resolvedLocation,
       authRepository: resolvedAuthRepo,
       userRepository: resolvedUserRepo,
@@ -147,6 +155,7 @@ abstract final class AppProviders {
   }
 
   static List<SingleChildWidget> _buildProviders({
+    required DevicePermissionsService permissionsService,
     required LocationService locationService,
     required AuthRepository authRepository,
     required UserRepository userRepository,
@@ -157,6 +166,7 @@ abstract final class AppProviders {
     required QuizRepository quizRepository,
   }) {
     return <SingleChildWidget>[
+      Provider<DevicePermissionsService>.value(value: permissionsService),
       Provider<LocationService>.value(value: locationService),
       Provider<AuthRepository>.value(value: authRepository),
       Provider<UserRepository>.value(value: userRepository),
@@ -175,8 +185,11 @@ abstract final class AppProviders {
         create: (_) => TeacherClassesViewModel(classRepository),
       ),
       ChangeNotifierProvider<ClassDetailsViewModel>(
-        create: (_) =>
-            ClassDetailsViewModel(classRepository, enrollmentRepository),
+        create: (_) => ClassDetailsViewModel(
+          classRepository,
+          enrollmentRepository,
+          attendanceRepository,
+        ),
       ),
       ChangeNotifierProvider<StartSessionViewModel>(
         create: (_) =>
@@ -198,6 +211,43 @@ abstract final class AppProviders {
           attendanceRepository,
           locationService,
         ),
+      ),
+      ChangeNotifierProvider<StudentClassesViewModel>(
+        create: (_) => StudentClassesViewModel(
+          classRepository,
+          enrollmentRepository,
+          attendanceRepository,
+        ),
+      ),
+      ChangeNotifierProvider<QrScannerViewModel>(
+        create: (_) => QrScannerViewModel(
+          classRepository,
+          enrollmentRepository,
+          permissionsService,
+        ),
+      ),
+      ChangeNotifierProvider<Mode1PunchInViewModel>(
+        create: (_) => Mode1PunchInViewModel(
+          attendanceRepository,
+          locationService,
+        ),
+      ),
+      ChangeNotifierProvider<TeacherClassHistoryViewModel>(
+        create: (_) => TeacherClassHistoryViewModel(
+          attendanceRepository,
+          quizRepository,
+          enrollmentRepository,
+        ),
+      ),
+      ChangeNotifierProvider<StudentClassHistoryViewModel>(
+        create: (_) => StudentClassHistoryViewModel(
+          attendanceRepository,
+          quizRepository,
+        ),
+      ),
+      ChangeNotifierProvider<ErrorEdgeCaseViewModel>(
+        create: (_) =>
+            ErrorEdgeCaseViewModel(locationService, permissionsService),
       ),
     ];
   }

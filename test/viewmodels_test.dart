@@ -4,8 +4,10 @@ import 'package:classtrack/core/services/mock_classtrack_store.dart';
 import 'package:classtrack/features/attendance/models/attendance_record.dart';
 import 'package:classtrack/features/attendance/models/attendance_session.dart';
 import 'package:classtrack/features/attendance/models/geo_point_data.dart';
+import 'package:classtrack/features/attendance/repositories/attendance_repository.dart';
 import 'package:classtrack/features/attendance/repositories/mock_attendance_repository.dart';
 import 'package:classtrack/features/attendance/viewmodels/live_dashboard_viewmodel.dart';
+import 'package:classtrack/features/attendance/viewmodels/mode_1_punch_in_viewmodel.dart';
 import 'package:classtrack/features/attendance/viewmodels/start_session_viewmodel.dart';
 import 'package:classtrack/features/authentication/models/auth_user.dart';
 import 'package:classtrack/features/authentication/repositories/mock_auth_repository.dart';
@@ -14,9 +16,15 @@ import 'package:classtrack/features/class_details/models/enrolled_student.dart';
 import 'package:classtrack/features/class_details/repositories/enrollment_repository.dart';
 import 'package:classtrack/features/class_details/repositories/mock_enrollment_repository.dart';
 import 'package:classtrack/features/class_details/viewmodels/class_details_viewmodel.dart';
+import 'package:classtrack/features/class_history/models/class_history_models.dart';
+import 'package:classtrack/features/class_history/viewmodels/student_class_history_viewmodel.dart';
+import 'package:classtrack/features/class_history/viewmodels/teacher_class_history_viewmodel.dart';
+import 'package:classtrack/features/error_edge_cases/models/system_error_case.dart';
+import 'package:classtrack/features/error_edge_cases/viewmodels/error_edge_case_viewmodel.dart';
 import 'package:classtrack/features/profile_identity/models/device_permission_item.dart';
 import 'package:classtrack/features/profile_identity/repositories/mock_profile_repository.dart';
 import 'package:classtrack/features/profile_identity/viewmodels/profile_viewmodel.dart';
+import 'package:classtrack/features/qr_scanner/viewmodels/qr_scanner_viewmodel.dart';
 import 'package:classtrack/features/quiz/models/quiz.dart';
 import 'package:classtrack/features/quiz/models/quiz_draft.dart';
 import 'package:classtrack/features/quiz/models/quiz_question.dart';
@@ -25,6 +33,8 @@ import 'package:classtrack/features/quiz/repositories/mock_quiz_repository.dart'
 import 'package:classtrack/features/quiz/repositories/quiz_repository.dart';
 import 'package:classtrack/features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import 'package:classtrack/features/quiz/viewmodels/quiz_editor_viewmodel.dart';
+import 'package:classtrack/features/student_classes/models/student_enrolled_class_item.dart';
+import 'package:classtrack/features/student_classes/viewmodels/student_classes_viewmodel.dart';
 import 'package:classtrack/features/teacher_classes/models/class_summary.dart';
 import 'package:classtrack/features/teacher_classes/repositories/class_repository.dart';
 import 'package:classtrack/features/teacher_classes/repositories/mock_class_repository.dart';
@@ -78,6 +88,10 @@ class _FailingEnrollmentRepository implements EnrollmentRepository {
       const <String>[];
 
   @override
+  Stream<List<EnrolledStudent>> watchStudentEnrollments(String studentId) =>
+      const Stream<List<EnrolledStudent>>.empty();
+
+  @override
   Future<EnrolledStudent> joinClassByCode({
     required AuthUser student,
     required String joinCode,
@@ -126,6 +140,24 @@ class _MutablePermissionsService implements DevicePermissionsService {
     final List<DevicePermissionItem> list = await getPermissions();
     return list.firstWhere((DevicePermissionItem e) => e.type == type);
   }
+
+  @override
+  Future<bool> openSettings() async => true;
+}
+
+class _ThrowingPermissionsService implements DevicePermissionsService {
+  @override
+  Future<List<DevicePermissionItem>> getPermissions() {
+    throw UnimplementedError('locationWhenInUse not implemented on web');
+  }
+
+  @override
+  Future<DevicePermissionItem> requestPermission(DevicePermissionType type) {
+    throw UnimplementedError('not supported');
+  }
+
+  @override
+  Future<bool> openSettings() async => false;
 }
 
 void main() {
@@ -232,6 +264,31 @@ void main() {
       final bool signedOut = await viewModel.signOut();
       expect(signedOut, isTrue);
       expect(viewModel.user, isNull);
+    });
+
+    test('preserves loaded user profile even when device permissions plugin throws', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAuthRepository authRepo = MockAuthRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final MockProfileRepository profileRepo = MockProfileRepository(
+        store,
+        authRepo,
+        _ThrowingPermissionsService(),
+      );
+      final ProfileViewModel viewModel = ProfileViewModel(profileRepo);
+
+      await authRepo.signIn(
+        email: 'karim.elsayed@nctu.edu.eg',
+        password: 'password123',
+      );
+      await viewModel.loadProfile();
+
+      expect(viewModel.user?.fullName, 'Dr. Karim El-Sayed');
+      expect(viewModel.user?.role, UserRole.teacher);
+      expect(viewModel.errorMessage, isNull);
+      expect(viewModel.permissions, isEmpty);
     });
   });
 
@@ -1224,7 +1281,1066 @@ void main() {
       expect(vm.session, isNull);
       vm.dispose();
     });
+
+    test('does not duplicate student into ABSENT when roster doc uses composite classId_uid ID', () async {
+      final MockClassTrackStore store = MockClassTrackStore(seedInitialData: false);
+      const AuthUser enrolledUser = AuthUser(
+        uid: 'Rr3YLAiexEaZpwyfNVzc87220YC2',
+        fullName: 'ammar sami',
+        role: UserRole.student,
+        academicId: '123456',
+        email: 'ammarsami2555@gmail.com',
+      );
+      store.classes.add(sampleClass);
+      store.rosterByClassId['class_cs402'] = <EnrolledStudent>[
+        EnrolledStudent.fromMap(
+          const <String, dynamic>{
+            'enrollmentId': 'class_cs402_Rr3YLAiexEaZpwyfNVzc87220YC2',
+            'classId': 'class_cs402',
+            'studentId': 'Rr3YLAiexEaZpwyfNVzc87220YC2',
+            'studentName': 'ammar sami',
+            'studentAcademicId': '123456',
+          },
+          documentId: 'class_cs402_Rr3YLAiexEaZpwyfNVzc87220YC2',
+        ),
+      ];
+
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository(store);
+      final MockEnrollmentRepository enrollmentRepo = MockEnrollmentRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final AttendanceSession session = await attendanceRepo.startSession(
+        classId: 'class_cs402',
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationRestrictedQuiz,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 50,
+        duration: const Duration(seconds: 120),
+      );
+
+      final LiveDashboardViewModel vm = LiveDashboardViewModel(
+        attendanceRepo,
+        enrollmentRepo,
+        MockQuizRepository(),
+      );
+      await vm.initialize(
+        LiveDashboardArgs(
+          classSummary: sampleClass,
+          session: session,
+          teacher: teacher,
+        ),
+      );
+      expect(vm.absentCount, 1);
+
+      await attendanceRepo.submitAttendanceRecord(
+        session: session,
+        student: enrolledUser,
+        studentLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        quizScore: 1,
+        quizTotal: 1,
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(vm.presentCount, 1);
+      expect(vm.absentCount, 0);
+      expect(vm.absentStudents, isEmpty);
+      vm.dispose();
+    });
   });
+
+  group('StudentClassesViewModel', () {
+    const AuthUser student = AuthUser(
+      uid: 'student_20231408',
+      fullName: 'Tariq Mansour',
+      role: UserRole.student,
+      academicId: '20231408',
+      email: 'tariq.mansour@nctu.edu.eg',
+    );
+    const AuthUser teacher = AuthUser(
+      uid: 'teacher_fac_1042',
+      fullName: 'Dr. Karim El-Sayed',
+      role: UserRole.teacher,
+      academicId: 'FAC-1042',
+      email: 'karim.elsayed@nctu.edu.eg',
+    );
+
+    test('loads enrolled classes, validates manual join, and reflects active session stream', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockClassRepository classRepo = MockClassRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final MockEnrollmentRepository enrollmentRepo = MockEnrollmentRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository(store);
+      final StudentClassesViewModel vm = StudentClassesViewModel(
+        classRepo,
+        enrollmentRepo,
+        attendanceRepo,
+      );
+
+      await vm.loadEnrolledClasses(student.uid);
+      expect(vm.errorMessage, isNull);
+      expect(vm.enrolledClasses.length, 1);
+      expect(vm.enrolledClasses.first.summary.courseCode, 'CS402');
+
+      // Empty code triggers validation feedback
+      final EnrolledStudent? emptyResult = await vm.joinClassByCode(
+        student: student,
+        rawCode: '   ',
+      );
+      expect(emptyResult, isNull);
+      expect(vm.joinErrorMessage, isNotNull);
+
+      // Unknown code surfaces clean error
+      final EnrolledStudent? unknownResult = await vm.joinClassByCode(
+        student: student,
+        rawCode: 'CT-0000',
+      );
+      expect(unknownResult, isNull);
+      expect(vm.joinErrorMessage, contains('No active class'));
+
+      // Valid code enrolls IT310 and starts an active Mode 1 session
+      final EnrolledStudent? joined = await vm.joinClassByCode(
+        student: student,
+        rawCode: 'ct-5120',
+      );
+      expect(joined, isNotNull);
+      expect(vm.joinErrorMessage, isNull);
+      expect(vm.enrolledClasses.length, 2);
+
+      await attendanceRepo.startSession(
+        classId: 'class_it310',
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationPunchIn,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 50,
+        duration: const Duration(seconds: 120),
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      final StudentEnrolledClassItem it310 = vm.enrolledClasses.firstWhere(
+        (StudentEnrolledClassItem i) => i.summary.id == 'class_it310',
+      );
+      expect(it310.isSessionActive, isTrue);
+      expect(it310.sessionModeAndRadiusLabel, 'Mode 1 · 50m');
+      vm.dispose();
+    });
+  });
+
+  group('QrScannerViewModel', () {
+    const AuthUser student = AuthUser(
+      uid: 'student_20231408',
+      fullName: 'Tariq Mansour',
+      role: UserRole.student,
+      academicId: '20231408',
+      email: 'tariq.mansour@nctu.edu.eg',
+    );
+
+    test('extractJoinCode parses plain and URL payloads accurately', () {
+      expect(QrScannerViewModel.extractJoinCode('ct-8492'), 'CT-8492');
+      expect(
+        QrScannerViewModel.extractJoinCode('https://classtrack.nctu/join?code=CT-5120'),
+        'CT-5120',
+      );
+      expect(QrScannerViewModel.extractJoinCode('   '), '');
+    });
+
+    test('handles camera permission denial, settings recovery, QR resolution, and enrollment', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockClassRepository classRepo = MockClassRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final MockEnrollmentRepository enrollmentRepo = MockEnrollmentRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final _MutablePermissionsService perms = _MutablePermissionsService()
+        ..cameraStatus = DevicePermissionStatus.denied;
+
+      final QrScannerViewModel vm = QrScannerViewModel(
+        classRepo,
+        enrollmentRepo,
+        perms,
+      );
+
+      // Initially denied -> requestPermission grants camera -> scanning
+      await vm.initialize(const QrScannerArgs(student: student));
+      expect(vm.stage, QrScanStage.scanning);
+
+      // Unknown QR transitions to error and resetScan recovers
+      await vm.handleBarcodeValue('CT-9999');
+      expect(vm.stage, QrScanStage.error);
+      expect(vm.errorMessage, contains('CT-9999'));
+
+      vm.resetScan();
+      expect(vm.stage, QrScanStage.scanning);
+
+      // Valid QR resolves IT310 -> confirmJoinClass enrolls student
+      await vm.handleBarcodeValue('https://classtrack.nctu/join?code=CT-5120');
+      expect(vm.stage, QrScanStage.detected);
+      expect(vm.detectedClass?.courseCode, 'IT310');
+
+      final EnrolledStudent? enrolled = await vm.confirmJoinClass();
+      expect(enrolled, isNotNull);
+      expect(
+        await enrollmentRepo.fetchStudentEnrolledClassIds(student.uid),
+        contains('class_it310'),
+      );
+
+      // Re-submitting the same join code surfaces StateError clarity cleanly
+      vm.resetScan();
+      await vm.handleBarcodeValue('CT-5120');
+      final EnrolledStudent? duplicate = await vm.confirmJoinClass();
+      expect(duplicate, isNull);
+      expect(vm.stage, QrScanStage.error);
+      expect(vm.errorMessage, contains('already enrolled'));
+      vm.dispose();
+    });
+  });
+
+  group('Mode1PunchInViewModel', () {
+    const AuthUser teacher = AuthUser(
+      uid: 'teacher_fac_1042',
+      fullName: 'Dr. Karim El-Sayed',
+      role: UserRole.teacher,
+      academicId: 'FAC-1042',
+      email: 'karim.elsayed@nctu.edu.eg',
+    );
+    const AuthUser student = AuthUser(
+      uid: 'student_20231408',
+      fullName: 'Tariq Mansour',
+      role: UserRole.student,
+      academicId: '20231408',
+      email: 'tariq.mansour@nctu.edu.eg',
+    );
+    const ClassSummary sampleClass = ClassSummary(
+      id: 'class_cs402',
+      courseCode: 'CS402',
+      courseName: 'Mobile Programming II',
+      section: 'Section A',
+      joinCode: 'CT-8492',
+      enrolledCount: 34,
+      hasActiveSession: true,
+      teacherId: 'teacher_fac_1042',
+      teacherName: 'Dr. Karim El-Sayed',
+      teacherAcademicId: 'FAC-1042',
+    );
+
+    test('isWithinRadius enforces inclusive exact-radius boundary (distance == allowedRadius)', () {
+      expect(Mode1PunchInViewModel.isWithinRadius(0, 50), isTrue);
+      expect(Mode1PunchInViewModel.isWithinRadius(49.9, 50), isTrue);
+      expect(Mode1PunchInViewModel.isWithinRadius(50.0, 50.0), isTrue);
+      expect(Mode1PunchInViewModel.isWithinRadius(50.01, 50.0), isFalse);
+      expect(Mode1PunchInViewModel.isWithinRadius(-1, 50.0), isFalse);
+      expect(Mode1PunchInViewModel.isWithinRadius(double.nan, 50.0), isFalse);
+      expect(Mode1PunchInViewModel.isWithinRadius(10, 0), isFalse);
+    });
+
+    test('accepts punch-in inside radius and prevents duplicate punch-in afterwards', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository(store);
+      final MockLocationService locationService = MockLocationService();
+      final AttendanceSession session = await attendanceRepo.startSession(
+        classId: sampleClass.id,
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationPunchIn,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 50,
+        duration: const Duration(seconds: 120),
+      );
+
+      final Mode1PunchInViewModel vm = Mode1PunchInViewModel(
+        attendanceRepo,
+        locationService,
+      );
+      await vm.initialize(
+        Mode1PunchInArgs(
+          classSummary: sampleClass,
+          session: session,
+          student: student,
+        ),
+      );
+      expect(vm.uiState, PunchInUiState.ready);
+      expect(vm.isDistanceWithinRadius, isTrue);
+
+      final AttendanceRecord? record = await vm.punchIn();
+      expect(record, isNotNull);
+      expect(record!.status, AttendanceRecordStatus.present);
+      expect(vm.uiState, PunchInUiState.accepted);
+      expect(vm.buttonLabel, 'ACCEPTED · PRESENT');
+
+      // Re-opening the same session enters alreadyRecorded state
+      final Mode1PunchInViewModel reopenedVm = Mode1PunchInViewModel(
+        attendanceRepo,
+        locationService,
+      );
+      await reopenedVm.initialize(
+        Mode1PunchInArgs(
+          classSummary: sampleClass,
+          session: session,
+          student: student,
+        ),
+      );
+      expect(reopenedVm.uiState, PunchInUiState.alreadyRecorded);
+      expect(reopenedVm.buttonLabel, 'ALREADY RECORDED');
+      vm.dispose();
+      reopenedVm.dispose();
+    });
+
+    test('marks rejected when outside radius, surfaces GPS recovery, and expires cleanly', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository(store);
+      final MockLocationService locationService = MockLocationService(
+        initialReading: LocationReading(
+          coordinates: const GeoPointData(
+            latitude: 30.0305, // ~222m north of teacher
+            longitude: 31.4912,
+          ),
+          accuracyMeters: 6.0,
+          capturedAt: DateTime.utc(2026, 12, 16),
+        ),
+      );
+      final AttendanceSession session = await attendanceRepo.startSession(
+        classId: sampleClass.id,
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationPunchIn,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 50,
+        duration: const Duration(seconds: 120),
+      );
+
+      final Mode1PunchInViewModel vm = Mode1PunchInViewModel(
+        attendanceRepo,
+        locationService,
+      );
+      await vm.initialize(
+        Mode1PunchInArgs(
+          classSummary: sampleClass,
+          session: session,
+          student: student,
+        ),
+      );
+      expect(vm.isDistanceWithinRadius, isFalse);
+
+      final AttendanceRecord? record = await vm.punchIn();
+      expect(record?.status, AttendanceRecordStatus.rejected);
+      expect(vm.uiState, PunchInUiState.rejected);
+      expect(vm.buttonLabel, 'OUTSIDE ALLOWED AREA');
+      expect(vm.errorMessage, contains('Outside allowed area'));
+
+      // Duplicate rejection via failing repository maps to alreadyRecorded
+      final Mode1PunchInViewModel failingVm = Mode1PunchInViewModel(
+        _FailingAttendanceRepository(
+          session: session,
+          throwDuplicateOnSubmit: true,
+        ),
+        locationService,
+      );
+      await failingVm.initialize(
+        Mode1PunchInArgs(
+          classSummary: sampleClass,
+          session: session,
+          student: student,
+        ),
+      );
+      await failingVm.punchIn();
+      expect(failingVm.uiState, PunchInUiState.alreadyRecorded);
+
+      // GPS disabled surfaces recovery action + opens settings
+      final MockLocationService gpsOffService = MockLocationService(
+        nextError: const LocationException(
+          LocationErrorType.serviceDisabled,
+          'GPS disabled',
+        ),
+      );
+      final Mode1PunchInViewModel gpsVm = Mode1PunchInViewModel(
+        attendanceRepo,
+        gpsOffService,
+      );
+      await gpsVm.initialize(
+        Mode1PunchInArgs(
+          classSummary: sampleClass,
+          session: session,
+          student: student,
+        ),
+      );
+      expect(gpsVm.recoveryActionLabel, 'Enable GPS');
+      await gpsVm.openRecoverySettings();
+      expect(gpsOffService.openedLocationSettings, isTrue);
+
+      vm.dispose();
+      failingVm.dispose();
+      gpsVm.dispose();
+    });
+  });
+
+  group('TeacherClassHistoryViewModel & ClassDetails history summary', () {
+    test(
+      'computes metrics, breakdowns, filtering, accordion state, and Screen 04 summary',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockClassRepository classRepo = MockClassRepository(store);
+        final MockEnrollmentRepository enrollmentRepo = MockEnrollmentRepository(
+          store,
+        );
+        final MockAttendanceRepository attendanceRepo = MockAttendanceRepository(
+          store,
+        );
+        final MockQuizRepository quizRepo = MockQuizRepository();
+
+        const AuthUser teacher = AuthUser(
+          uid: 'teacher_fac_1042',
+          fullName: 'Dr. Karim El-Sayed',
+          role: UserRole.teacher,
+          academicId: 'FAC-1042',
+          email: 'karim.elsayed@nctu.edu.eg',
+        );
+        final ClassSummary cs402 = store.classes.first;
+
+        final Quiz quiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_hist_1',
+            sessionId: 'sess_hist_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'Lecture 7 Quick Check',
+            questionCount: 5,
+            totalMarks: 5.0,
+          ),
+          questions: const <QuizQuestion>[
+            QuizQuestion(
+              questionId: 'q_0',
+              order: 0,
+              prompt: 'Question 1',
+              options: <String>['A', 'B', 'C', 'D'],
+              correctOptionIndices: <int>[0],
+              points: 5.0,
+            ),
+          ],
+        );
+
+        final DateTime now = DateTime.now();
+        attendanceRepo.seedSession(
+          AttendanceSession(
+            sessionId: 'sess_hist_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            mode: AttendanceSessionMode.locationRestrictedQuiz,
+            teacherLocation: const GeoPointData(
+              latitude: 30.0,
+              longitude: 31.0,
+            ),
+            allowedRadius: 25,
+            startTime: now.subtract(const Duration(days: 2)),
+            expiryTime: now.subtract(
+              const Duration(days: 2) - const Duration(minutes: 2),
+            ),
+            status: AttendanceSessionStatus.closed,
+            quizId: quiz.quizId,
+          ),
+        );
+        attendanceRepo.seedSession(
+          AttendanceSession(
+            sessionId: 'sess_hist_punch',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            mode: AttendanceSessionMode.locationPunchIn,
+            teacherLocation: const GeoPointData(
+              latitude: 30.0,
+              longitude: 31.0,
+            ),
+            allowedRadius: 15,
+            startTime: now.subtract(const Duration(days: 5)),
+            expiryTime: now.subtract(
+              const Duration(days: 5) - const Duration(minutes: 2),
+            ),
+            status: AttendanceSessionStatus.closed,
+          ),
+        );
+
+        attendanceRepo.seedRecord(
+          AttendanceRecord(
+            recordId: 'sess_hist_quiz_stu_1',
+            sessionId: 'sess_hist_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            studentId: 'stu_1',
+            studentName: 'Tariq Mansour',
+            studentAcademicId: '20231408',
+            timestamp: now.subtract(const Duration(days: 2)),
+            studentLocation: const GeoPointData(
+              latitude: 30.0,
+              longitude: 31.0,
+            ),
+            distance: 9,
+            status: AttendanceRecordStatus.present,
+            quizScore: 4,
+            quizTotal: 5,
+          ),
+        );
+        quizRepo.seedSubmission(
+          QuizSubmission(
+            submissionId: 'sess_hist_quiz_stu_1',
+            quizId: quiz.quizId,
+            sessionId: 'sess_hist_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            studentId: 'stu_1',
+            studentName: 'Tariq Mansour',
+            studentAcademicId: '20231408',
+            score: 4,
+            totalQuestions: 5,
+            earnedMarks: 4.0,
+            totalMarks: 5.0,
+            submittedAt: now.subtract(const Duration(days: 2)),
+          ),
+        );
+
+        final List<EnrolledStudent> roster = <EnrolledStudent>[
+          const EnrolledStudent(
+            id: 'class_cs402_stu_1',
+            classId: 'class_cs402',
+            userId: 'stu_1',
+            fullName: 'Tariq Mansour',
+            studentId: '20231408',
+            attendancePercent: 100,
+          ),
+          const EnrolledStudent(
+            id: 'class_cs402_stu_2',
+            classId: 'class_cs402',
+            userId: 'stu_2',
+            fullName: 'Omar Farouk',
+            studentId: '20231820',
+            attendancePercent: 50,
+          ),
+        ];
+
+        final TeacherClassHistoryViewModel vm = TeacherClassHistoryViewModel(
+          attendanceRepo,
+          quizRepo,
+          enrollmentRepo,
+        );
+        await vm.loadHistory(
+          TeacherClassHistoryArgs(
+            classSummary: cs402,
+            enrolledRoster: roster,
+            teacher: teacher,
+          ),
+        );
+
+        expect(vm.errorMessage, isNull);
+        expect(vm.totalSessionsCount, 2);
+        expect(vm.quizSessionsCount, 1);
+        expect(vm.punchInSessionsCount, 1);
+        // Across 2 sessions x 2 roster students: 1 present / 4 total = 25%
+        expect(vm.overallAttendanceLabel, '25%');
+        expect(vm.overallQuizAvgLabel, '4 / 5');
+        expect(vm.isSessionExpanded('sess_hist_quiz'), isTrue);
+        expect(vm.isSessionExpanded('sess_hist_punch'), isFalse);
+
+        vm.toggleSessionExpanded('sess_hist_punch');
+        expect(vm.isSessionExpanded('sess_hist_punch'), isTrue);
+
+        vm.setFilter(ClassHistoryFilter.quiz);
+        expect(vm.filteredSessions.length, 1);
+        expect(vm.filteredSessions.first.title, 'Lecture 7 Quick Check');
+
+        vm.setFilter(ClassHistoryFilter.punchIn);
+        expect(vm.filteredSessions.length, 1);
+        expect(vm.filteredSessions.first.title, 'Location Punch-In');
+
+        // Screen 04 optional summary check
+        final ClassDetailsViewModel detailsVm = ClassDetailsViewModel(
+          classRepo,
+          enrollmentRepo,
+          attendanceRepo,
+        );
+        await detailsVm.loadClassDetail('class_cs402');
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(detailsVm.pastSessionCount, 2);
+        expect(detailsVm.historySummarySubtitle, contains('2 past sessions'));
+
+        vm.dispose();
+        detailsVm.dispose();
+      },
+    );
+  });
+
+  group('StudentClassHistoryViewModel', () {
+    test(
+      'computes personal attendance, quiz average, status mapping, and quiz review',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo = MockAttendanceRepository(
+          store,
+        );
+        final MockQuizRepository quizRepo = MockQuizRepository();
+
+        const AuthUser student = AuthUser(
+          uid: 'student_20231408',
+          fullName: 'Tariq Mansour',
+          role: UserRole.student,
+          academicId: '20231408',
+          email: 'tariq.mansour@nctu.edu.eg',
+        );
+        final ClassSummary cs402 = store.classes.first;
+
+        final Quiz quiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_s_1',
+            sessionId: 'sess_s_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'Sprint Quiz 1',
+            questionCount: 1,
+            totalMarks: 5.0,
+          ),
+          questions: const <QuizQuestion>[
+            QuizQuestion(
+              questionId: 'q_0',
+              order: 0,
+              prompt: 'What is State?',
+              options: <String>['Widget data', 'Nothing'],
+              correctOptionIndices: <int>[0],
+              points: 5.0,
+            ),
+          ],
+        );
+
+        final DateTime now = DateTime.now();
+        attendanceRepo.seedSession(
+          AttendanceSession(
+            sessionId: 'sess_s_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            mode: AttendanceSessionMode.locationRestrictedQuiz,
+            teacherLocation: const GeoPointData(
+              latitude: 30.0,
+              longitude: 31.0,
+            ),
+            allowedRadius: 25,
+            startTime: now.subtract(const Duration(days: 1)),
+            expiryTime: now.subtract(
+              const Duration(days: 1) - const Duration(minutes: 2),
+            ),
+            status: AttendanceSessionStatus.closed,
+            quizId: quiz.quizId,
+          ),
+        );
+        attendanceRepo.seedSession(
+          AttendanceSession(
+            sessionId: 'sess_s_absent',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            mode: AttendanceSessionMode.locationPunchIn,
+            teacherLocation: const GeoPointData(
+              latitude: 30.0,
+              longitude: 31.0,
+            ),
+            allowedRadius: 25,
+            startTime: now.subtract(const Duration(days: 3)),
+            expiryTime: now.subtract(
+              const Duration(days: 3) - const Duration(minutes: 2),
+            ),
+            status: AttendanceSessionStatus.closed,
+          ),
+        );
+
+        attendanceRepo.seedRecord(
+          AttendanceRecord(
+            recordId: 'sess_s_quiz_${student.uid}',
+            sessionId: 'sess_s_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            studentId: student.uid,
+            studentName: student.fullName,
+            studentAcademicId: student.academicId,
+            timestamp: now.subtract(const Duration(days: 1)),
+            studentLocation: const GeoPointData(
+              latitude: 30.0,
+              longitude: 31.0,
+            ),
+            distance: 14,
+            status: AttendanceRecordStatus.present,
+            quizScore: 1,
+            quizTotal: 1,
+          ),
+        );
+        quizRepo.seedSubmission(
+          QuizSubmission(
+            submissionId: 'sess_s_quiz_${student.uid}',
+            quizId: quiz.quizId,
+            sessionId: 'sess_s_quiz',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            studentId: student.uid,
+            studentName: student.fullName,
+            studentAcademicId: student.academicId,
+            score: 1,
+            totalQuestions: 1,
+            earnedMarks: 4.0,
+            totalMarks: 5.0,
+            submittedAt: now.subtract(const Duration(days: 1)),
+          ),
+        );
+
+        final StudentClassHistoryViewModel vm = StudentClassHistoryViewModel(
+          attendanceRepo,
+          quizRepo,
+        );
+        await vm.loadHistory(
+          StudentClassHistoryArgs(classSummary: cs402, student: student),
+        );
+
+        expect(vm.errorMessage, isNull);
+        expect(vm.totalSessionsCount, 2);
+        expect(vm.quizSessionsCount, 1);
+        expect(vm.punchInSessionsCount, 1);
+        expect(vm.attendanceSummaryLabel, '1 / 2 · 50%');
+        expect(vm.quizAverageSummaryLabel, '4 / 5 · 80%');
+        expect(vm.filteredItems.first.badgeLabel, 'PRESENT');
+        expect(vm.filteredItems.last.badgeLabel, 'ABSENT');
+
+        final reviewArgs = await vm.prepareQuizReview(vm.filteredItems.first);
+        expect(reviewArgs, isNotNull);
+        expect(reviewArgs!.questions.length, 1);
+        expect(reviewArgs.submission.earnedMarks, 4.0);
+
+        vm.setFilter(ClassHistoryFilter.punchIn);
+        expect(vm.filteredItems.length, 1);
+        expect(vm.filteredItems.first.title, 'Location Punch-In');
+
+        vm.dispose();
+      },
+    );
+  });
+
+  group('ErrorEdgeCaseViewModel & LocationQuizViewModel edge cases', () {
+    test('ErrorEdgeCaseViewModel dispatches all 6 OS recovery actions via DI', () async {
+      final MockLocationService locationService = MockLocationService();
+      final _MutablePermissionsService permsService =
+          _MutablePermissionsService();
+      final ErrorEdgeCaseViewModel vm = ErrorEdgeCaseViewModel(
+        locationService,
+        permsService,
+      );
+
+      expect(
+        SystemErrorCase.fromLocationError(LocationErrorType.serviceDisabled),
+        SystemErrorCase.gpsOff,
+      );
+      expect(
+        SystemErrorCase.fromLocationError(
+          LocationErrorType.permissionDeniedForever,
+        ),
+        SystemErrorCase.gpsPermanent,
+      );
+
+      vm.initialize(
+        const ErrorEdgeCaseArgs(
+          initialCase: SystemErrorCase.gpsOff,
+          courseCode: 'CS402',
+        ),
+      );
+      expect(await vm.performPrimaryAction(), isFalse);
+      expect(locationService.openedLocationSettings, isTrue);
+
+      vm.selectCase(SystemErrorCase.gpsDenied);
+      expect(await vm.performPrimaryAction(), isTrue);
+      expect(permsService.locationStatus, DevicePermissionStatus.granted);
+
+      vm.selectCase(SystemErrorCase.cameraDenied);
+      expect(await vm.performPrimaryAction(), isFalse);
+      expect(locationService.openedAppSettings, isTrue);
+
+      bool retried = false;
+      vm.selectCase(SystemErrorCase.noInternet);
+      await vm.performPrimaryAction(
+        onRetry: () async {
+          retried = true;
+        },
+      );
+      expect(retried, isTrue);
+
+      vm.selectCase(SystemErrorCase.sessionExpired);
+      expect(await vm.performPrimaryAction(), isTrue);
+
+      vm.dispose();
+    });
+
+    test(
+      'LocationQuizViewModel enforces duplicate guard, watchSession close, and GPS recovery',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository(store);
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final MockLocationService locationService = MockLocationService();
+
+        const AuthUser teacher = AuthUser(
+          uid: 'teacher_fac_1042',
+          fullName: 'Dr. Karim El-Sayed',
+          role: UserRole.teacher,
+          academicId: 'FAC-1042',
+          email: 'karim.elsayed@nctu.edu.eg',
+        );
+        const AuthUser student = AuthUser(
+          uid: 'student_20231408',
+          fullName: 'Tariq Mansour',
+          role: UserRole.student,
+          academicId: '20231408',
+          email: 'tariq.mansour@nctu.edu.eg',
+        );
+        final ClassSummary cs402 = store.classes.first;
+
+        final Quiz quiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_edge_1',
+            sessionId: '',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'Edge Quiz',
+            questionCount: 1,
+            totalMarks: 5.0,
+          ),
+          questions: const <QuizQuestion>[
+            QuizQuestion(
+              questionId: 'q_0',
+              order: 0,
+              prompt: 'What is Provider?',
+              options: <String>['DI/State tool', 'Router'],
+              correctOptionIndices: <int>[0],
+              points: 5.0,
+            ),
+          ],
+        );
+
+        final AttendanceSession session = await attendanceRepo.startSession(
+          classId: 'class_cs402',
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(minutes: 2),
+          quizId: quiz.quizId,
+        );
+        final Quiz boundQuiz = quiz.copyWith(sessionId: session.sessionId);
+
+        // Live session close transitions isExpired immediately via watchSession
+        final LocationQuizViewModel watchVm = LocationQuizViewModel(
+          quizRepo,
+          attendanceRepo,
+          locationService,
+        );
+        await watchVm.initialize(
+          LocationQuizArgs(
+            classSummary: cs402,
+            quiz: boundQuiz,
+            preloadedQuestions: await quizRepo.fetchQuizQuestions(
+              quiz.quizId,
+            ),
+            session: session,
+            student: student,
+          ),
+        );
+        expect(watchVm.isExpired, isFalse);
+        await attendanceRepo.closeSession(
+          sessionId: session.sessionId,
+          classId: cs402.id,
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 30));
+        expect(watchVm.isExpired, isTrue);
+
+        // Duplicate submission detected on re-open (`FR6`)
+        quizRepo.seedSubmission(
+          QuizSubmission(
+            submissionId: '${session.sessionId}_${student.uid}',
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            studentName: student.fullName,
+            studentAcademicId: student.academicId,
+            score: 1,
+            totalQuestions: 1,
+            earnedMarks: 5.0,
+            totalMarks: 5.0,
+            submittedAt: DateTime.now(),
+          ),
+        );
+
+        final LocationQuizViewModel duplicateVm = LocationQuizViewModel(
+          quizRepo,
+          attendanceRepo,
+          locationService,
+        );
+        await duplicateVm.initialize(
+          LocationQuizArgs(
+            classSummary: cs402,
+            quiz: boundQuiz,
+            preloadedQuestions: await quizRepo.fetchQuizQuestions(
+              quiz.quizId,
+            ),
+            session: session,
+            student: student,
+          ),
+        );
+        expect(duplicateVm.isAlreadySubmitted, isTrue);
+        expect(duplicateVm.buildExistingResultArgs()?.submission.earnedMarks, 5.0);
+
+        // GPS error maps recovery action & opens location settings
+        final MockLocationService gpsOff = MockLocationService(
+          nextError: const LocationException(
+            LocationErrorType.serviceDisabled,
+            'GPS off',
+          ),
+        );
+        final AttendanceSession session2 = await attendanceRepo.startSession(
+          classId: 'class_cs402',
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(minutes: 2),
+          quizId: quiz.quizId,
+        );
+        final LocationQuizViewModel gpsVm = LocationQuizViewModel(
+          quizRepo,
+          attendanceRepo,
+          gpsOff,
+        );
+        await gpsVm.initialize(
+          LocationQuizArgs(
+            classSummary: cs402,
+            quiz: boundQuiz.copyWith(sessionId: session2.sessionId),
+            preloadedQuestions: await quizRepo.fetchQuizQuestions(
+              quiz.quizId,
+            ),
+            session: session2,
+            student: student,
+          ),
+        );
+        expect(gpsVm.recoveryActionLabel, 'Enable Location');
+        await gpsVm.openRecoverySettings();
+        expect(gpsOff.openedLocationSettings, isTrue);
+
+        watchVm.dispose();
+        duplicateVm.dispose();
+        gpsVm.dispose();
+      },
+    );
+  });
+}
+
+class _FailingAttendanceRepository implements AttendanceRepository {
+  final AttendanceSession session;
+  final bool throwDuplicateOnSubmit;
+
+  _FailingAttendanceRepository({
+    required this.session,
+    this.throwDuplicateOnSubmit = false,
+  });
+
+  @override
+  Future<void> closeSession({
+    required String sessionId,
+    required String classId,
+  }) async {}
+
+  @override
+  Future<AttendanceSession?> getSession(String sessionId) async => session;
+
+  @override
+  Future<AttendanceRecord?> getStudentSessionRecord({
+    required String sessionId,
+    required String studentId,
+  }) async => null;
+
+  @override
+  Future<AttendanceSession> startSession({
+    required String classId,
+    required AuthUser teacher,
+    required AttendanceSessionMode mode,
+    required GeoPointData teacherLocation,
+    required double allowedRadius,
+    required Duration duration,
+    String? quizId,
+  }) {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<AttendanceRecord> submitAttendanceRecord({
+    required AttendanceSession session,
+    required AuthUser student,
+    required GeoPointData studentLocation,
+    int? quizScore,
+    int? quizTotal,
+  }) {
+    if (throwDuplicateOnSubmit) {
+      throw StateError('Duplicate attendance submission');
+    }
+    throw Exception('network error');
+  }
+
+  @override
+  Stream<AttendanceSession?> watchSession(String sessionId) =>
+      Stream<AttendanceSession?>.value(session);
+
+  @override
+  Future<List<AttendanceSession>> fetchClassSessions({
+    required String classId,
+    required String teacherId,
+  }) async => const <AttendanceSession>[];
+
+  @override
+  Stream<List<AttendanceRecord>> watchSessionAttendanceRecords({
+    required String sessionId,
+    required String teacherId,
+  }) => const Stream<List<AttendanceRecord>>.empty();
+
+  @override
+  Future<List<AttendanceRecord>> fetchSessionAttendanceRecords({
+    required String sessionId,
+    required String teacherId,
+  }) async => const <AttendanceRecord>[];
+
+  @override
+  Future<List<AttendanceRecord>> fetchStudentClassAttendanceRecords({
+    required String classId,
+    required String studentId,
+  }) async => const <AttendanceRecord>[];
 }
 
 class _FailingQuizRepository implements QuizRepository {
@@ -1265,4 +2381,16 @@ class _FailingQuizRepository implements QuizRepository {
     required String sessionId,
     required String teacherId,
   }) => const Stream<List<QuizSubmission>>.empty();
+
+  @override
+  Future<List<QuizSubmission>> fetchSessionQuizSubmissions({
+    required String sessionId,
+    required String teacherId,
+  }) async => const <QuizSubmission>[];
+
+  @override
+  Future<List<QuizSubmission>> fetchStudentClassSubmissions({
+    required String classId,
+    required String studentId,
+  }) async => const <QuizSubmission>[];
 }

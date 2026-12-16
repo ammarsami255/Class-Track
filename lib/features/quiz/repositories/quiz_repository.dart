@@ -31,4 +31,14 @@ abstract interface class QuizRepository {
     required String sessionId,
     required String teacherId,
   });
+
+  Future<List<QuizSubmission>> fetchSessionQuizSubmissions({
+    required String sessionId,
+    required String teacherId,
+  });
+
+  Future<List<QuizSubmission>> fetchStudentClassSubmissions({
+    required String classId,
+    required String studentId,
+  });
 }

@@ -127,6 +127,23 @@ class MockQuizRepository implements QuizRepository {
     return null;
   }
 
+  /// Seeds a submission directly into memory for offline history tests.
+  void seedSubmission(QuizSubmission submission) {
+    final List<QuizSubmission> current = List<QuizSubmission>.from(
+      _submissionsBySession[submission.sessionId] ?? const <QuizSubmission>[],
+    );
+    current.removeWhere(
+      (QuizSubmission s) => s.submissionId == submission.submissionId,
+    );
+    current.add(submission);
+    current.sort(
+      (QuizSubmission a, QuizSubmission b) =>
+          b.submittedAt.compareTo(a.submittedAt),
+    );
+    _submissionsBySession[submission.sessionId] = current;
+    _updates.add(null);
+  }
+
   @override
   Stream<List<QuizSubmission>> watchSessionQuizSubmissions({
     required String sessionId,
@@ -140,5 +157,40 @@ class MockQuizRepository implements QuizRepository {
         _submissionsBySession[sessionId] ?? const <QuizSubmission>[],
       );
     }
+  }
+
+  @override
+  Future<List<QuizSubmission>> fetchSessionQuizSubmissions({
+    required String sessionId,
+    required String teacherId,
+  }) async {
+    final List<QuizSubmission> list =
+        (_submissionsBySession[sessionId] ?? const <QuizSubmission>[])
+            .where((QuizSubmission s) => s.teacherId == teacherId)
+            .toList();
+    list.sort(
+      (QuizSubmission a, QuizSubmission b) =>
+          b.submittedAt.compareTo(a.submittedAt),
+    );
+    return List<QuizSubmission>.unmodifiable(list);
+  }
+
+  @override
+  Future<List<QuizSubmission>> fetchStudentClassSubmissions({
+    required String classId,
+    required String studentId,
+  }) async {
+    final List<QuizSubmission> list = _submissionsBySession.values
+        .expand((List<QuizSubmission> items) => items)
+        .where(
+          (QuizSubmission s) =>
+              s.classId == classId && s.studentId == studentId,
+        )
+        .toList();
+    list.sort(
+      (QuizSubmission a, QuizSubmission b) =>
+          b.submittedAt.compareTo(a.submittedAt),
+    );
+    return List<QuizSubmission>.unmodifiable(list);
   }
 }

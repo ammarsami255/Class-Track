@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import '../../../core/services/mock_classtrack_store.dart';
 import '../../authentication/models/auth_user.dart';
+import '../../teacher_classes/models/class_summary.dart';
 import '../models/attendance_record.dart';
 import '../models/attendance_session.dart';
 import '../models/geo_point_data.dart';
@@ -8,6 +10,10 @@ import 'attendance_repository.dart';
 
 /// In-memory [AttendanceRepository] for offline unit/widget testing.
 class MockAttendanceRepository implements AttendanceRepository {
+  final MockClassTrackStore? _store;
+
+  MockAttendanceRepository([this._store]);
+
   final Map<String, AttendanceSession> _sessions =
       <String, AttendanceSession>{};
   final Map<String, List<AttendanceRecord>> _recordsBySession =
@@ -38,6 +44,19 @@ class MockAttendanceRepository implements AttendanceRepository {
       quizId: quizId,
     );
     _sessions[session.sessionId] = session;
+    if (_store != null) {
+      final int idx = _store.classes.indexWhere(
+        (ClassSummary c) => c.id == classId,
+      );
+      if (idx != -1) {
+        _store.classes[idx] = _store.classes[idx].copyWith(
+          hasActiveSession: true,
+          activeSessionId: session.sessionId,
+          activeSessionExpiry: session.expiryTime,
+        );
+        _store.notifyChanged();
+      }
+    }
     _updates.add(null);
     return session;
   }
@@ -61,6 +80,38 @@ class MockAttendanceRepository implements AttendanceRepository {
       status: AttendanceSessionStatus.closed,
       quizId: existing.quizId,
     );
+    if (_store != null) {
+      final int idx = _store.classes.indexWhere(
+        (ClassSummary c) => c.id == classId,
+      );
+      if (idx != -1) {
+        _store.classes[idx] = _store.classes[idx].copyWith(
+          hasActiveSession: false,
+        );
+        _store.notifyChanged();
+      }
+    }
+    _updates.add(null);
+  }
+
+  /// Seeds a session directly into memory for offline history tests.
+  void seedSession(AttendanceSession session) {
+    _sessions[session.sessionId] = session;
+    _updates.add(null);
+  }
+
+  /// Seeds an attendance record directly into memory for offline history tests.
+  void seedRecord(AttendanceRecord record) {
+    final List<AttendanceRecord> current = List<AttendanceRecord>.from(
+      _recordsBySession[record.sessionId] ?? const <AttendanceRecord>[],
+    );
+    current.removeWhere((AttendanceRecord r) => r.recordId == record.recordId);
+    current.add(record);
+    current.sort(
+      (AttendanceRecord a, AttendanceRecord b) =>
+          b.timestamp.compareTo(a.timestamp),
+    );
+    _recordsBySession[record.sessionId] = current;
     _updates.add(null);
   }
 
@@ -70,11 +121,36 @@ class MockAttendanceRepository implements AttendanceRepository {
   }
 
   @override
-  Stream<AttendanceSession?> watchSession(String sessionId) async* {
-    yield _sessions[sessionId];
-    await for (final _ in _updates.stream) {
-      yield _sessions[sessionId];
-    }
+  Future<List<AttendanceSession>> fetchClassSessions({
+    required String classId,
+    required String teacherId,
+  }) async {
+    final List<AttendanceSession> list = _sessions.values
+        .where(
+          (AttendanceSession s) =>
+              s.classId == classId && s.teacherId == teacherId,
+        )
+        .toList();
+    list.sort(
+      (AttendanceSession a, AttendanceSession b) =>
+          b.startTime.compareTo(a.startTime),
+    );
+    return List<AttendanceSession>.unmodifiable(list);
+  }
+
+  @override
+  Stream<AttendanceSession?> watchSession(String sessionId) {
+    return Stream<AttendanceSession?>.multi((
+      MultiStreamController<AttendanceSession?> controller,
+    ) {
+      final StreamSubscription<void> sub = _updates.stream.listen((_) {
+        if (!controller.isClosed) {
+          controller.add(_sessions[sessionId]);
+        }
+      });
+      controller.onCancel = sub.cancel;
+      controller.add(_sessions[sessionId]);
+    });
   }
 
   @override
@@ -90,6 +166,41 @@ class MockAttendanceRepository implements AttendanceRepository {
         _recordsBySession[sessionId] ?? const <AttendanceRecord>[],
       );
     }
+  }
+
+  @override
+  Future<List<AttendanceRecord>> fetchSessionAttendanceRecords({
+    required String sessionId,
+    required String teacherId,
+  }) async {
+    final List<AttendanceRecord> list =
+        (_recordsBySession[sessionId] ?? const <AttendanceRecord>[])
+            .where((AttendanceRecord r) => r.teacherId == teacherId)
+            .toList();
+    list.sort(
+      (AttendanceRecord a, AttendanceRecord b) =>
+          b.timestamp.compareTo(a.timestamp),
+    );
+    return List<AttendanceRecord>.unmodifiable(list);
+  }
+
+  @override
+  Future<List<AttendanceRecord>> fetchStudentClassAttendanceRecords({
+    required String classId,
+    required String studentId,
+  }) async {
+    final List<AttendanceRecord> list = _recordsBySession.values
+        .expand((List<AttendanceRecord> records) => records)
+        .where(
+          (AttendanceRecord r) =>
+              r.classId == classId && r.studentId == studentId,
+        )
+        .toList();
+    list.sort(
+      (AttendanceRecord a, AttendanceRecord b) =>
+          b.timestamp.compareTo(a.timestamp),
+    );
+    return List<AttendanceRecord>.unmodifiable(list);
   }
 
   @override

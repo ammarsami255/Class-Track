@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +15,7 @@ import '../../../core/widgets/state_feedback_views.dart';
 import '../../attendance/viewmodels/live_dashboard_viewmodel.dart';
 import '../../attendance/viewmodels/start_session_viewmodel.dart';
 import '../../authentication/viewmodels/authentication_viewmodel.dart';
+import '../../class_history/models/class_history_models.dart';
 import '../models/class_detail.dart';
 import '../models/enrolled_student.dart';
 import '../viewmodels/class_details_viewmodel.dart';
@@ -252,6 +255,68 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
                   ],
                 ),
               ],
+            ),
+          ),
+
+          const SizedBox(height: AppSpacing.md),
+
+          // Session & Quiz History Link (04_class_details.html)
+          Material(
+            color: AppColors.surface,
+            shape: RoundedRectangleBorder(
+              borderRadius: AppRadii.lgRadius,
+              side: const BorderSide(color: AppColors.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () async {
+                final navigator = Navigator.of(context);
+                await navigator.pushNamed(
+                  AppRoutes.teacherClassHistory,
+                  arguments: TeacherClassHistoryArgs(
+                    classSummary: detail.summary,
+                    enrolledRoster: detail.enrolledStudents,
+                    teacher: context.read<AuthenticationViewModel>().currentUser,
+                  ),
+                );
+                if (!mounted) return;
+                unawaited(viewModel.loadClassDetail(widget.classId));
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Row(
+                  children: <Widget>[
+                    const Icon(
+                      Icons.history,
+                      size: 20,
+                      color: AppColors.primary,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          const Text(
+                            'Session & Quiz History',
+                            style: AppTypography.titleMd,
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            viewModel.historySummarySubtitle,
+                            style: AppTypography.bodySm.tabular,
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    const Icon(
+                      Icons.chevron_right,
+                      size: 20,
+                      color: AppColors.onSurfaceVariant,
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
 

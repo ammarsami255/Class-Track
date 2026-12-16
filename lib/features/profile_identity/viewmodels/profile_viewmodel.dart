@@ -30,13 +30,16 @@ class ProfileViewModel extends ChangeNotifier {
     try {
       final AuthUser? loadedUser =
           await _repository.getCurrentProfile() ?? fallbackUser;
-      final List<DevicePermissionItem> loadedPermissions =
-          await _repository.getDevicePermissions();
 
       _user = loadedUser;
-      _permissions = loadedPermissions;
       if (_user == null) {
         _errorMessage = 'No active academic profile found.';
+      } else {
+        try {
+          _permissions = await _repository.getDevicePermissions();
+        } catch (_) {
+          _permissions = const <DevicePermissionItem>[];
+        }
       }
     } catch (_) {
       _errorMessage = 'Failed to load academic profile.';

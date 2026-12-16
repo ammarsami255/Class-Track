@@ -51,6 +51,13 @@ service cloud.firestore {
       return /databases/$(database)/documents/attendance_sessions/$(sessionId);
     }
 
+    function endsWithOwnUidSuffix(docId) {
+      return isSignedIn()
+        && docId.size() > request.auth.uid.size() + 1
+        && docId[docId.size() - request.auth.uid.size() - 1 : docId.size()]
+          == ('_' + request.auth.uid);
+    }
+
     // -------------------------------------------------------------------------
     // users/{uid}
     // Private profile & academic identity. Role cannot be changed after creation.
@@ -89,7 +96,7 @@ service cloud.firestore {
     // alongside creating their deterministic enrollment document.
     // -------------------------------------------------------------------------
     match /classes/{classId} {
-      allow get: if isSignedIn() && (
+      allow get: if isSignedIn() && resource != null && (
         resource.data.teacherId == request.auth.uid
         || isActiveEnrolledStudent(classId)
       );
@@ -153,9 +160,12 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /enrollments/{enrollmentId} {
       allow get: if isSignedIn() && (
-        resource.data.studentId == request.auth.uid
-        || resource.data.teacherId == request.auth.uid
-        || isClassTeacher(resource.data.classId)
+        (resource == null && endsWithOwnUidSuffix(enrollmentId))
+        || (resource != null && (
+          resource.data.studentId == request.auth.uid
+          || resource.data.teacherId == request.auth.uid
+          || isClassTeacher(resource.data.classId)
+        ))
       );
 
       allow list: if isSignedIn() && (
@@ -180,15 +190,19 @@ service cloud.firestore {
 
     // -------------------------------------------------------------------------
     // attendance_sessions/{sessionId}
-    // Class teacher creates/updates and lists; enrolled students can get by ID.
+    // Class teacher creates/updates and lists; enrolled students can get by ID
+    // or list sessions filtered to their actively enrolled classId.
     // -------------------------------------------------------------------------
     match /attendance_sessions/{sessionId} {
-      allow get: if isSignedIn() && (
+      allow get: if isSignedIn() && resource != null && (
         resource.data.teacherId == request.auth.uid
         || isActiveEnrolledStudent(resource.data.classId)
       );
 
-      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+      allow list: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid
+        || isActiveEnrolledStudent(resource.data.classId)
+      );
 
       allow create: if isTeacher()
         && request.resource.data.sessionId == sessionId
@@ -215,9 +229,12 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /attendance_records/{recordId} {
       allow get: if isSignedIn() && (
-        resource.data.studentId == request.auth.uid
-        || resource.data.teacherId == request.auth.uid
-        || isClassTeacher(resource.data.classId)
+        (resource == null && endsWithOwnUidSuffix(recordId))
+        || (resource != null && (
+          resource.data.studentId == request.auth.uid
+          || resource.data.teacherId == request.auth.uid
+          || isClassTeacher(resource.data.classId)
+        ))
       );
 
       allow list: if isSignedIn() && (
@@ -255,7 +272,7 @@ service cloud.firestore {
     // while preserving backward compatibility with existing 5-question quizzes.
     // -------------------------------------------------------------------------
     match /quizzes/{quizId} {
-      allow get: if isSignedIn() && (
+      allow get: if isSignedIn() && resource != null && (
         resource.data.teacherId == request.auth.uid
         || isActiveEnrolledStudent(resource.data.classId)
       );
@@ -301,9 +318,12 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /quiz_submissions/{submissionId} {
       allow get: if isSignedIn() && (
-        resource.data.studentId == request.auth.uid
-        || resource.data.teacherId == request.auth.uid
-        || isClassTeacher(resource.data.classId)
+        (resource == null && endsWithOwnUidSuffix(submissionId))
+        || (resource != null && (
+          resource.data.studentId == request.auth.uid
+          || resource.data.teacherId == request.auth.uid
+          || isClassTeacher(resource.data.classId)
+        ))
       );
 
       allow list: if isSignedIn() && (

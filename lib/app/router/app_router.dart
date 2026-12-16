@@ -3,19 +3,30 @@ import 'package:provider/provider.dart';
 
 import '../../core/widgets/app_bottom_nav_bar.dart';
 import '../../features/attendance/viewmodels/live_dashboard_viewmodel.dart';
+import '../../features/attendance/viewmodels/mode_1_punch_in_viewmodel.dart';
 import '../../features/attendance/viewmodels/start_session_viewmodel.dart';
 import '../../features/attendance/views/live_attendance_dashboard_screen.dart';
+import '../../features/attendance/views/mode_1_location_punch_in_screen.dart';
 import '../../features/attendance/views/start_session_screen.dart';
 import '../../features/authentication/models/auth_user.dart';
 import '../../features/authentication/viewmodels/authentication_viewmodel.dart';
 import '../../features/authentication/views/authentication_screen.dart';
 import '../../features/class_details/views/class_details_screen.dart';
+import '../../features/class_history/models/class_history_models.dart';
+import '../../features/class_history/views/student_class_history_screen.dart';
+import '../../features/class_history/views/teacher_class_history_screen.dart';
+import '../../features/error_edge_cases/viewmodels/error_edge_case_viewmodel.dart';
+import '../../features/error_edge_cases/views/error_edge_case_screen.dart';
 import '../../features/profile_identity/views/profile_identity_screen.dart';
+import '../../features/qr_scanner/viewmodels/qr_scanner_viewmodel.dart';
+import '../../features/qr_scanner/views/qr_code_scanner_screen.dart';
 import '../../features/quiz/models/quiz_draft.dart';
 import '../../features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import '../../features/quiz/views/location_quiz_screen.dart';
 import '../../features/quiz/views/quiz_editor_screen.dart';
 import '../../features/quiz/views/quiz_result_screen.dart';
+import '../../features/student_classes/viewmodels/student_classes_viewmodel.dart';
+import '../../features/student_classes/views/student_classes_home_screen.dart';
 import '../../features/teacher_classes/models/class_summary.dart';
 import '../../features/teacher_classes/viewmodels/teacher_classes_viewmodel.dart';
 import '../../features/teacher_classes/views/teacher_classes_home_screen.dart';
@@ -25,12 +36,18 @@ abstract final class AppRoutes {
   static const String authentication = '/';
   static const String profile = '/profile';
   static const String teacherWorkspace = '/teacher';
+  static const String studentWorkspace = '/student';
   static const String classDetails = '/class-details';
   static const String startSession = '/start-session';
   static const String liveDashboard = '/live-dashboard';
+  static const String qrScanner = '/qr-scanner';
+  static const String mode1PunchIn = '/mode-1-punch-in';
   static const String quizEditor = '/quiz-editor';
   static const String locationQuiz = '/location-quiz';
   static const String quizResult = '/quiz-result';
+  static const String teacherClassHistory = '/teacher-class-history';
+  static const String studentClassHistory = '/student-class-history';
+  static const String errorEdgeCase = '/error-edge-case';
 }
 
 /// Centralized navigation generator linking Authentication, Profile, Teacher Classes, and Class Details.
@@ -48,7 +65,10 @@ abstract final class AppRouter {
                   arguments: user,
                 );
               } else {
-                Navigator.of(context).pushReplacementNamed(AppRoutes.profile);
+                Navigator.of(context).pushReplacementNamed(
+                  AppRoutes.studentWorkspace,
+                  arguments: user,
+                );
               }
             },
           ),
@@ -61,6 +81,7 @@ abstract final class AppRouter {
             onSignedOut: () {
               context.read<StartSessionViewModel>().clear();
               context.read<TeacherClassesViewModel>().clear();
+              context.read<StudentClassesViewModel>().clear();
               context.read<AuthenticationViewModel>().resetSessionState();
               Navigator.of(context).pushNamedAndRemoveUntil(
                 AppRoutes.authentication,
@@ -80,7 +101,7 @@ abstract final class AppRouter {
                 Navigator.of(context).pushReplacementNamed(
                   user.role == UserRole.teacher
                       ? AppRoutes.teacherWorkspace
-                      : AppRoutes.profile,
+                      : AppRoutes.studentWorkspace,
                   arguments: user,
                 );
               },
@@ -90,6 +111,28 @@ abstract final class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => TeacherWorkspaceShell(teacher: teacher),
+        );
+
+      case AppRoutes.studentWorkspace:
+        final AuthUser? student = settings.arguments as AuthUser?;
+        if (student == null) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (BuildContext context) => AuthenticationScreen(
+              onAuthenticated: (AuthUser user) {
+                Navigator.of(context).pushReplacementNamed(
+                  user.role == UserRole.teacher
+                      ? AppRoutes.teacherWorkspace
+                      : AppRoutes.studentWorkspace,
+                  arguments: user,
+                );
+              },
+            ),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => StudentWorkspaceShell(student: student),
         );
 
       case AppRoutes.classDetails:
@@ -123,6 +166,32 @@ abstract final class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => LiveAttendanceDashboardScreen(args: rawArgs),
+        );
+
+      case AppRoutes.qrScanner:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! QrScannerArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<dynamic>(
+          settings: settings,
+          builder: (_) => QrCodeScannerScreen(args: rawArgs),
+        );
+
+      case AppRoutes.mode1PunchIn:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! Mode1PunchInArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => Mode1LocationPunchInScreen(args: rawArgs),
         );
 
       case AppRoutes.quizEditor:
@@ -164,21 +233,135 @@ abstract final class AppRouter {
           builder: (_) => QuizResultScreen(args: rawArgs),
         );
 
+      case AppRoutes.teacherClassHistory:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! TeacherClassHistoryArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => TeacherClassHistoryScreen(args: rawArgs),
+        );
+
+      case AppRoutes.studentClassHistory:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! StudentClassHistoryArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => StudentClassHistoryScreen(args: rawArgs),
+        );
+
+      case AppRoutes.errorEdgeCase:
+        final Object? rawArgs = settings.arguments;
+        return MaterialPageRoute<bool>(
+          settings: settings,
+          builder: (_) => ErrorEdgeCaseScreen(
+            args: rawArgs is ErrorEdgeCaseArgs
+                ? rawArgs
+                : const ErrorEdgeCaseArgs(showStateSelector: true),
+          ),
+        );
+
       default:
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (BuildContext context) => AuthenticationScreen(
             onAuthenticated: (AuthUser user) {
-              Navigator.of(context).pushReplacementNamed(
-                user.role == UserRole.teacher
-                    ? AppRoutes.teacherWorkspace
-                    : AppRoutes.profile,
-                arguments: user,
-              );
+              if (user.role == UserRole.teacher) {
+                Navigator.of(context).pushReplacementNamed(
+                  AppRoutes.teacherWorkspace,
+                  arguments: user,
+                );
+              } else {
+                Navigator.of(context).pushReplacementNamed(
+                  AppRoutes.studentWorkspace,
+                  arguments: user,
+                );
+              }
             },
           ),
         );
     }
+  }
+}
+
+/// Persistent two-tab workspace for students switching between Enrolled Classes and Profile.
+class StudentWorkspaceShell extends StatefulWidget {
+  final AuthUser student;
+  final AppNavTab initialTab;
+
+  const StudentWorkspaceShell({
+    super.key,
+    required this.student,
+    this.initialTab = AppNavTab.classes,
+  });
+
+  @override
+  State<StudentWorkspaceShell> createState() => _StudentWorkspaceShellState();
+}
+
+class _StudentWorkspaceShellState extends State<StudentWorkspaceShell> {
+  late AppNavTab _currentTab;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentTab = widget.initialTab;
+  }
+
+  void _selectTab(AppNavTab tab) {
+    if (_currentTab == tab) return;
+    setState(() {
+      _currentTab = tab;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: _currentTab == AppNavTab.classes,
+      onPopInvokedWithResult: (bool didPop, _) {
+        if (!didPop && _currentTab == AppNavTab.profile) {
+          _selectTab(AppNavTab.classes);
+        }
+      },
+      child: Scaffold(
+        bottomNavigationBar: AppBottomNavBar(
+          currentTab: _currentTab,
+          onTabSelected: _selectTab,
+        ),
+        body: IndexedStack(
+          index: _currentTab == AppNavTab.classes ? 0 : 1,
+          children: <Widget>[
+            StudentClassesHomeScreen(
+              student: widget.student,
+              showBottomNavigation: false,
+              onProfileTabSelected: () => _selectTab(AppNavTab.profile),
+            ),
+            ProfileIdentityScreen(
+              showBottomNavigation: false,
+              onClassesTabSelected: () => _selectTab(AppNavTab.classes),
+              onSignedOut: () {
+                context.read<StudentClassesViewModel>().clear();
+                context.read<AuthenticationViewModel>().resetSessionState();
+                Navigator.of(context).pushNamedAndRemoveUntil(
+                  AppRoutes.authentication,
+                  (_) => false,
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

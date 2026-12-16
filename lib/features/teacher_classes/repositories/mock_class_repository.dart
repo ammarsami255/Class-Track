@@ -16,6 +16,9 @@ class MockClassRepository implements ClassRepository {
   @override
   Stream<List<ClassSummary>> watchTeacherClasses(String teacherId) async* {
     yield await fetchTeacherClasses(teacherId);
+    await for (final _ in _store.updates.stream) {
+      yield await fetchTeacherClasses(teacherId);
+    }
   }
 
   @override
@@ -31,6 +34,9 @@ class MockClassRepository implements ClassRepository {
   @override
   Stream<ClassSummary?> watchClassById(String classId) async* {
     yield await getClassById(classId);
+    await for (final _ in _store.updates.stream) {
+      yield await getClassById(classId);
+    }
   }
 
   @override
@@ -88,6 +94,7 @@ class MockClassRepository implements ClassRepository {
     );
 
     _store.classes.insert(0, created);
+    _store.notifyChanged();
     return created;
   }
 }

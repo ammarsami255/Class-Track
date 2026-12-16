@@ -6,7 +6,10 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/app_status_badge.dart';
 import '../../../core/widgets/state_feedback_views.dart';
+import '../../error_edge_cases/models/system_error_case.dart';
+import '../../error_edge_cases/views/error_edge_case_view.dart';
 import '../models/quiz.dart';
 import '../models/quiz_question.dart';
 import '../models/quiz_submission.dart';
@@ -48,10 +51,54 @@ class _LocationQuizScreenState extends State<LocationQuizScreen> {
     final LocationQuizViewModel viewModel =
         context.watch<LocationQuizViewModel>();
     final Quiz? quiz = viewModel.quiz;
+    final bool showingExpiredScreen =
+        !widget.args.isPreviewMode &&
+        !viewModel.isLoading &&
+        viewModel.isExpired &&
+        !viewModel.isAlreadySubmitted;
+    final bool showingOfflineLoadScreen =
+        !viewModel.isLoading && quiz == null && viewModel.isNetworkError;
+
+    if (showingExpiredScreen) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          bottom: false,
+          child: ErrorEdgeCaseView(
+            errorCase: SystemErrorCase.sessionExpired,
+            courseCode: widget.args.classSummary.courseCode,
+            headerRightLabel:
+                '${widget.args.student.fullName} · ${widget.args.student.academicId}',
+            onPrimaryPressed: () => Navigator.of(context).pop(),
+            onReturnToClassesPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+      );
+    }
+
+    if (showingOfflineLoadScreen) {
+      return Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          bottom: false,
+          child: ErrorEdgeCaseView(
+            errorCase: SystemErrorCase.noInternet,
+            courseCode: widget.args.classSummary.courseCode,
+            headerRightLabel:
+                '${widget.args.student.fullName} · ${widget.args.student.academicId}',
+            onPrimaryPressed: () => viewModel.initialize(widget.args),
+            onReturnToClassesPressed: () => Navigator.of(context).pop(),
+          ),
+        ),
+      );
+    }
+
+    final bool showSubmitFooter =
+        quiz != null && !viewModel.isLoading && !viewModel.isAlreadySubmitted;
 
     return Scaffold(
       backgroundColor: AppColors.background,
-      bottomNavigationBar: quiz == null
+      bottomNavigationBar: !showSubmitFooter
           ? null
           : _StickySubmitQuizFooter(
               isPreviewMode: widget.args.isPreviewMode,
@@ -104,6 +151,22 @@ class _LocationQuizScreenState extends State<LocationQuizScreen> {
       );
     }
 
+    if (viewModel.isAlreadySubmitted && viewModel.existingSubmission != null) {
+      return _AlreadySubmittedQuizView(
+        submission: viewModel.existingSubmission!,
+        onViewResult: () {
+          final QuizResultArgs? existingArgs =
+              viewModel.buildExistingResultArgs();
+          if (existingArgs == null) return;
+          Navigator.of(context).pushReplacementNamed(
+            AppRoutes.quizResult,
+            arguments: existingArgs,
+          );
+        },
+        onReturnToClasses: () => Navigator.of(context).pop(),
+      );
+    }
+
     final List<QuizQuestion> questions = viewModel.displayedQuestions;
 
     return ListView(
@@ -146,8 +209,27 @@ class _LocationQuizScreenState extends State<LocationQuizScreen> {
           const SizedBox(height: AppSpacing.md),
         ],
 
+        if (viewModel.locationErrorType != null &&
+            viewModel.locationErrorMessage != null &&
+            viewModel.errorMessage != viewModel.locationErrorMessage) ...<Widget>[
+          AppErrorBanner(
+            message: viewModel.locationErrorMessage!,
+            actionLabel: viewModel.recoveryActionLabel,
+            onAction: viewModel.openRecoverySettings,
+          ),
+          const SizedBox(height: AppSpacing.md),
+        ],
+
         if (viewModel.errorMessage != null) ...<Widget>[
-          AppErrorBanner(message: viewModel.errorMessage!),
+          AppErrorBanner(
+            message: viewModel.errorMessage!,
+            actionLabel: viewModel.recoveryActionLabel,
+            onAction: viewModel.locationErrorType != null
+                ? viewModel.openRecoverySettings
+                : (viewModel.isNetworkError
+                      ? () => _handleSubmit(viewModel)
+                      : null),
+          ),
           const SizedBox(height: AppSpacing.md),
         ],
 
@@ -898,6 +980,71 @@ class _StickySubmitQuizFooter extends StatelessWidget {
             label: isPreviewMode ? 'Submit Preview' : 'Submit Quiz & Attendance',
             isLoading: isSubmitting,
             onPressed: canSubmit ? onSubmitPressed : null,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _AlreadySubmittedQuizView extends StatelessWidget {
+  final QuizSubmission submission;
+  final VoidCallback onViewResult;
+  final VoidCallback onReturnToClasses;
+
+  const _AlreadySubmittedQuizView({
+    required this.submission,
+    required this.onViewResult,
+    required this.onReturnToClasses,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.pageX),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: AppRadii.lgRadius,
+            border: Border.all(color: AppColors.outline),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              const AppStatusBadge(
+                label: 'ALREADY RECORDED',
+                tone: AppStatusTone.primary,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              const Text(
+                'Quiz Attendance Already Recorded',
+                style: AppTypography.titleLg,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'You already submitted this quiz with a score of '
+                '${formatQuizMarks(submission.earnedMarks)} / '
+                '${formatQuizMarks(submission.totalMarks)} pts '
+                '(${submission.percentage.round()}%).',
+                style: AppTypography.bodyMd.copyWith(
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              AppPrimaryButton(
+                label: 'View Quiz Result',
+                onPressed: onViewResult,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AppSecondaryButton(
+                label: 'Return to Classes',
+                onPressed: onReturnToClasses,
+              ),
+            ],
           ),
         ),
       ),

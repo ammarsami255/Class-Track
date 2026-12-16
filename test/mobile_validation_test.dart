@@ -136,6 +136,11 @@ void main() {
       await tester.tap(find.text('Create Account'));
       await tester.pumpAndSettle();
 
+      // Lands on Student Classes Home (with Profile tab accessible in bottom nav)
+      expect(find.text('Enrolled Classes'), findsOneWidget);
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+
       // Lands on Profile & Identity showing custom student info
       expect(find.text('Profile'), findsWidgets);
       expect(find.text('Mariam Nabil'), findsNWidgets(2));

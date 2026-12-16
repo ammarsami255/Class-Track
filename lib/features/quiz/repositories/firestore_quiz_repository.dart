@@ -310,4 +310,40 @@ class FirestoreQuizRepository implements QuizRepository {
               .toList(growable: false);
         });
   }
+
+  @override
+  Future<List<QuizSubmission>> fetchSessionQuizSubmissions({
+    required String sessionId,
+    required String teacherId,
+  }) async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _submissions
+        .where('sessionId', isEqualTo: sessionId)
+        .where('teacherId', isEqualTo: teacherId)
+        .orderBy('submittedAt', descending: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+              QuizSubmission.fromMap(doc.data(), documentId: doc.id),
+        )
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<QuizSubmission>> fetchStudentClassSubmissions({
+    required String classId,
+    required String studentId,
+  }) async {
+    final QuerySnapshot<Map<String, dynamic>> snapshot = await _submissions
+        .where('classId', isEqualTo: classId)
+        .where('studentId', isEqualTo: studentId)
+        .orderBy('submittedAt', descending: true)
+        .get();
+    return snapshot.docs
+        .map(
+          (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+              QuizSubmission.fromMap(doc.data(), documentId: doc.id),
+        )
+        .toList(growable: false);
+  }
 }

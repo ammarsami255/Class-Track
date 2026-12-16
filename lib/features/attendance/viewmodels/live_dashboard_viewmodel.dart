@@ -136,7 +136,10 @@ class LiveDashboardViewModel extends ChangeNotifier {
         .map((AttendanceRecord r) => r.studentId)
         .toSet();
     final List<EnrolledStudent> missing = _roster
-        .where((EnrolledStudent s) => !checkedInIds.contains(s.id))
+        .where(
+          (EnrolledStudent s) =>
+              !checkedInIds.any((String uid) => s.matchesUid(uid)),
+        )
         .toList(growable: false);
     if (missing.isNotEmpty) return missing;
 

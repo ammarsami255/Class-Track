@@ -8,23 +8,21 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ## 1. Active Issues, Missing Features & Risks
 
-### `ISSUE-01` — Features `08`, `09`, `10`, & `13` Presentation Layer & Student Workspace Missing
-- **Severity:** Critical
-- **Description:** Stitch features `08`–`10` and full-screen `13` still have no ViewModels or UI screens in `lib/features/`, and `AppRouter` currently routes signed-in students directly to `AppRoutes.profile` (`lib/app/router/app_router.dart`). (`05`, dynamic `06`, `07`, dynamic `11`, and dynamic `12` are now implemented, with Screen `05` navigating directly to `07_live_attendance_dashboard` and Screen `11`/`12` accessible via `AppRoutes.locationQuiz`/`AppRoutes.quizResult` & Quiz Editor `Preview` until `08` launches them for students.)
-- **Impact:** Student class enrollment/joining (`08`, `09`), Mode 1 GPS check-in (`10`), and full edge-case recovery (`13`) cannot be completed end-to-end from a student session yet.
-- **Evidence:** `lib/app/router/app_router.dart`, absence of Views/ViewModels for `08`, `09`, `10`, and `13`.
-- **Suggested Solution:** Follow the dependency-aware implementation order in [`Tasks-and-progress.md`](./Tasks-and-progress.md) (`STUD-01`/`SCAN-01`/`PUNCH-01`/`ERR-01`).
-- **Current Status:** Open (Remaining `08`–`10` & `13` `NOT STARTED`).
+### `ISSUE-01` — Resolved: All Features `01`–`15` Complete (Live Android Device Verification Pending `ANDR-01`)
+- **Severity:** Low *(down from Medium)*
+- **Description:** All Stitch UI/UX screens (`01`–`15`), including standardized Feature `13` (`SystemErrorCase`, `ErrorEdgeCaseViewModel`, `ErrorEdgeCaseView`, `ErrorEdgeCaseScreen`) covering all 6 recovery states (`GPS Off`, `GPS Denied`, `GPS Permanent`, `Camera Denied`, `No Internet`, `Expired`), plus upgraded Screens `11` & `12` (`watchSession` expiration, `FR6` duplicate submission guard, inline GPS/network recovery, empty-breakdown fallback), are implemented, routed, and verified across all 4 mobile viewports (`72/72` tests). Only live physical Android runtime checks (`ANDR-01`) remain.
+- **Evidence:** `lib/features/error_edge_cases/*`, `lib/features/quiz/{viewmodels/location_quiz_viewmodel,views/location_quiz_screen,views/quiz_result_screen}.dart`, `test/screens_11_12_13_test.dart`, `test/viewmodels_test.dart`.
+- **Current Status:** Mitigated (`ERR-01` `COMPLETED`; physical Android verification tracked under `ISSUE-10` / `ANDR-01`).
 
 ---
 
-### `ISSUE-02` — Remaining Camera/Permission Dependencies & Real Profile Permission Service
-- **Severity:** High
-- **Description:** Location prerequisites (`geolocator: ^14.1.2`, Android `INTERNET`/`ACCESS_FINE_LOCATION`/`ACCESS_COARSE_LOCATION`, iOS `NSLocationWhenInUseUsageDescription`, and `LocationService`) are now in place for Screen `05`. However, `pubspec.yaml` still lacks `permission_handler`, a QR/ML Kit plugin, and `flutter_secure_storage`; `AndroidManifest.xml` & `Info.plist` lack `CAMERA`/`NSCameraUsageDescription` (`NFR2` least-privilege until Feature `09`); and `AppProviders.create()` still injects `MockDevicePermissionsService()` for Profile (`02`).
-- **Impact:** Profile screen `02` still reports mocked `GRANTED` badges, and QR Scanner (`09`) / Camera error states (`13`) cannot run until camera/permission plugins are added.
-- **Evidence:** `pubspec.yaml`, `android/app/src/main/AndroidManifest.xml`, `ios/Runner/Info.plist`, `lib/app/providers/app_providers.dart`, `lib/core/services/device_permissions_service.dart`.
-- **Suggested Solution:** Complete remaining `NATV-01`/`NATV-02` items when starting Feature `09` and `02` live permission binding.
-- **Current Status:** Partially Mitigated (`LocationService` done; Camera & `DevicePermissionsService` swap pending).
+### `ISSUE-02` — Camera/Permission Dependencies Complete; `flutter_secure_storage` (`P8`) Optional Hardening Remaining
+- **Severity:** Low *(down from High)*
+- **Description:** `geolocator: ^14.1.2`, `mobile_scanner: ^7.5.1`, and `permission_handler: ^12.0.1` are configured in `pubspec.yaml`; `CAMERA` / `NSCameraUsageDescription` are declared in `AndroidManifest.xml` / `Info.plist`; and `AppProviders.create()` now injects `NativeDevicePermissionsService()`. Only `flutter_secure_storage` (`P8` hardening) and live physical Android hardware permission/camera tests remain.
+- **Impact:** Profile (`02`), Scanner (`09`), Start Session (`05`), and Punch-In (`10`) bind real OS permissions in production; only physical device verification (`ANDR-01`) and optional `flutter_secure_storage` remain.
+- **Evidence:** `pubspec.yaml`, `AndroidManifest.xml`, `Info.plist`, `lib/app/providers/app_providers.dart`, `lib/core/services/device_permissions_service.dart`.
+- **Suggested Solution:** Verify permission dialogs on physical Android (`ANDR-01`) and decide on `flutter_secure_storage` for `SECU-01`.
+- **Current Status:** Mitigated (`NATV-01`/`NATV-02` complete; physical hardware check pending `ANDR-01`).
 
 ---
 
@@ -41,13 +39,13 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ---
 
-### `ISSUE-04` — Mock GPS (`Position.isMocked`) Pending Student Home & Mode 1 Flow
-- **Severity:** High (`P8` Mandatory Risk)
-- **Description:** `GeolocatorLocationService.getCurrentLocation()` rejects `position.isMocked` in Screen `05` (`StartSessionViewModel`) and Screen `11` (`LocationQuizViewModel`). However, Mode 1 Punch-In (`10`) and Student Classes Home (`08`) do not exist yet, and no backend verification blocks spoofed coordinates.
-- **Impact:** Student-side mock GPS defense (`P8`) remains incomplete for Mode 1 (`10`) until Feature `10` consumes `LocationService` (and Blaze/backend policy is decided).
-- **Evidence:** `lib/core/services/location_service.dart`, `lib/features/quiz/viewmodels/location_quiz_viewmodel.dart`; Features `08` & `10` not built yet.
-- **Suggested Solution:** Inject `LocationService` (`position.isMocked` guard) into Feature `10` ViewModel and wire Feature `08` to launch `10`/`11`, recording mitigation in `R7`.
-- **Current Status:** Partially Mitigated (`05` & `11` wired; `10` pending).
+### `ISSUE-04` — Mock GPS (`Position.isMocked`) Student & Teacher Enforcement (`P8`)
+- **Severity:** Medium (`P8` Mandatory Risk)
+- **Description:** `GeolocatorLocationService.getCurrentLocation()` rejects `position.isMocked` across Teacher Session Start (`05`), Student Mode 1 Punch-In (`10`), and Student Mode 2 Location Quiz (`11`). However, server-side Cloud Functions still cannot re-verify client-submitted coordinates under Spark plan (`ISSUE-03`).
+- **Impact:** Client-side mock GPS defense (`P8`) is complete across all location screens (`05`, `10`, `11`); backend verification depends on `DEC-01` Spark vs Blaze.
+- **Evidence:** `lib/core/services/location_service.dart`, `lib/features/attendance/viewmodels/{start_session,mode_1_punch_in}_viewmodel.dart`, `lib/features/quiz/viewmodels/location_quiz_viewmodel.dart`.
+- **Suggested Solution:** Document both client `isMocked` check and Blaze/Spark tradeoff in `R7`/`R8`.
+- **Current Status:** Mitigated on Client (`05`, `10`, `11` wired; server verification subject to `DEC-01`).
 
 ---
 
@@ -71,36 +69,27 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ---
 
-### `ISSUE-07` — Missing Required Explicit Animation (`P5`)
-- **Severity:** High (Pass Criterion `P5` + `R2`)
-- **Description:** Two implicit animation patterns (`AnimatedContainer` in `01`/`05`/`06` and `AnimatedSwitcher` in `05_start_attendance_session`) are now implemented. However, Assignment `P5` ALSO requires **at least 1 explicit `AnimationController` + `Tween` + `vsync` + `dispose()`**.
-- **Impact:** Missing the explicit `AnimationController` blocks Pass `R2` AND automatically blocks Merit `M3` (`R4`) per PDF page 5 gating rule.
-- **Evidence:** `lib/features/authentication/views/authentication_screen.dart`, `lib/features/attendance/views/start_session_screen.dart`, `lib/features/quiz/views/quiz_editor_screen.dart`; absence of `10_mode_1_location_punch_in` countdown ring (`AnimationController`).
-- **Suggested Solution:** Implement explicit `AnimationController` + `Tween` circular `120s -> 0s` countdown ring inside `10_mode_1_location_punch_in` (`PUNCH-01`), adhering to `AppDurations`/`AppCurves` and disposing the controller safely.
-- **Current Status:** Partially Mitigated (Implicit animations done; Explicit `AnimationController` `NOT STARTED`).
+### `ISSUE-07` — Explicit & Implicit Animations (`P5`) Implemented; FPS Benchmarking Pending (`M3`)
+- **Severity:** Low *(Pass `P5` complete; Merit `M3` benchmark pending)*
+- **Description:** Pass Criterion `P5` is now satisfied: explicit `AnimationController` + `Tween<double>` + `SingleTickerProviderStateMixin` + `dispose()` drives the `176×176` circular countdown ring in `Mode1LocationPunchInScreen` (`10`), alongside implicit `AnimatedContainer` and `AnimatedSwitcher` animations (`01`, `05`, `06`, `08`, `09`, `10`). DevTools FPS/jank measurement (`M3` / `R4`) remains to be captured on physical Android (`PERF-01`).
+- **Evidence:** `lib/features/attendance/views/mode_1_location_punch_in_screen.dart`, `test/screens_08_09_10_test.dart`.
+- **Current Status:** Mitigated / Implemented (`P5` Pass complete; `M3` benchmark pending).
 
 ---
 
-### `ISSUE-08` — AI Capability (`P6`) Not Implemented
-- **Severity:** High (Pass Criterion `P6` + `R3`)
-- **Description:** Neither On-Device ML Kit (`09_qr_code_scanner` barcode scanning or Quiz OCR) nor Cloud AI 5-question generator is implemented yet. Stitch `09` specifies Google ML Kit QR detection; Stitch `06_quiz_editor` has no AI/OCR trigger.
-- **Impact:** Missing `P6` blocks Pass `R3` and Merit/Distinction `M3`/`D3` (`R4`/`R5`).
-- **Evidence:** `pubspec.yaml`, `stitch_classtrack_mobile_app_ui_ux_design/09_qr_code_scanner/code.html`, `06_quiz_editor/code.html`.
-- **Suggested Solution:** Confirm `DEC-01` (`P6`) and implement `SCAN-01` (ML Kit QR scanner in `09`) matching Stitch design; add Cloud AI in `06` only if approved.
-- **Current Status:** Open (`NOT STARTED`).
+### `ISSUE-08` — On-Device ML Kit AI Capability (`P6`) Implemented; Physical Camera Benchmark Pending
+- **Severity:** Low *(Pass `P6` complete; hardware scan & latency log pending `ANDR-01`/`PERF-01`)*
+- **Description:** `QrCodeScannerScreen` (`09`) now integrates on-device Google ML Kit barcode scanning (`mobile_scanner: ^7.5.1`) + `QrScannerViewModel`, parsing plain `CT-XXXX` and URL join payloads cleanly and tested with widget hooks/ViewModel fakes. Live camera autofocus scan & 10-run latency profiling (`R4`/`R5`) await physical Android hardware (`ANDR-01`).
+- **Evidence:** `pubspec.yaml`, `lib/features/qr_scanner/*`, `test/screens_08_09_10_test.dart`, `test/viewmodels_test.dart`.
+- **Current Status:** Mitigated / Implemented (`P6` Pass complete; `ANDR-01` / `PERF-01` pending).
 
 ---
 
-### `ISSUE-09` — Remaining Automated Test Gaps & Missing Coverage Metrics (`P7`, `M4`)
-- **Severity:** High (Pass Criterion `P7` + `M4`)
-- **Description:** Existing tests (`test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart` — `29` passing test cases covering Features `01`–`06` & `11`–`12`, `StartSessionViewModel`, `QuizEditorViewModel`, `LocationQuizViewModel` dynamic grading + GPS blocking, and responsive widths `360/375/390/430`) do NOT yet cover:
-  - Explicit standalone unit test for boundary `isWithinRadius(distance == radius)` (`Task 02 Q12`), session expiry validation, and Mode 1 Student Punch-In ViewModel with fake repo.
-  - Screen widget tests covering Mode 1 (`"Outside allowed area"` on rejection).
-  - `flutter test --coverage` execution (`M4` / `R8`).
-- **Impact:** Incomplete `P7` blocks `R6` AND blocks Merit/Distinction `M4`/`D4` (`R8`/`R9`).
-- **Evidence:** `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`.
-- **Suggested Solution:** Extend `TEST-01` cleanly as Features `07`–`10` are built.
-- **Current Status:** Partially Mitigated (`29/29` tests passing across `01`–`06`, `11`–`12`).
+### `ISSUE-09` — Automated Test Coverage Percentage Pending (`M4`)
+- **Severity:** Medium *(Pass `P7` complete; Merit `M4` coverage report pending)*
+- **Description:** All `P7` Pass test requirements are now met and passing (`72/72` tests across `test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`, `test/screen_07_test.dart`, `test/screens_08_09_10_test.dart`, `test/screens_11_12_13_test.dart`, and `test/screens_14_15_test.dart`), including explicit exact-radius boundary `Mode1PunchInViewModel.isWithinRadius(50.0, 50.0)` tests (`Q12`), Mode 1 (`"Outside allowed area"`), Screens 11–13 edge cases, History ViewModels with fake/mock repositories, and all 4 mobile widths (`360/375/390/430`). Running `flutter test --coverage` for `M4` / `R8` remains.
+- **Evidence:** `test/*.dart` (`72/72` passing).
+- **Current Status:** Mitigated (`P7` complete; `--coverage` percentage generation pending).
 
 ---
 

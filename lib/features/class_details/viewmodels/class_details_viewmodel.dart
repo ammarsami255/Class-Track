@@ -2,6 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../attendance/models/attendance_record.dart';
+import '../../attendance/models/attendance_session.dart';
+import '../../attendance/repositories/attendance_repository.dart';
 import '../../teacher_classes/models/class_summary.dart';
 import '../../teacher_classes/repositories/class_repository.dart';
 import '../models/class_detail.dart';
@@ -12,13 +15,20 @@ import '../repositories/enrollment_repository.dart';
 class ClassDetailsViewModel extends ChangeNotifier {
   final ClassRepository _classRepository;
   final EnrollmentRepository _enrollmentRepository;
+  final AttendanceRepository? _attendanceRepository;
 
-  ClassDetailsViewModel(this._classRepository, this._enrollmentRepository);
+  ClassDetailsViewModel(
+    this._classRepository,
+    this._enrollmentRepository, [
+    this._attendanceRepository,
+  ]);
 
   ClassDetail? _detail;
   bool _isLoading = false;
   String? _errorMessage;
   bool _codeCopied = false;
+  int? _pastSessionCount;
+  int? _averageAttendancePercent;
   Timer? _copiedResetTimer;
   StreamSubscription<ClassSummary?>? _classSubscription;
   StreamSubscription<List<EnrolledStudent>>? _enrollmentsSubscription;
@@ -27,6 +37,24 @@ class ClassDetailsViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
   bool get codeCopied => _codeCopied;
+  int? get pastSessionCount => _pastSessionCount;
+  int? get averageAttendancePercent => _averageAttendancePercent;
+
+  String get historySummarySubtitle {
+    final int? count = _pastSessionCount;
+    if (count == null) {
+      return 'View past sessions & quiz results';
+    }
+    if (count == 0) {
+      return 'No past sessions yet · View history';
+    }
+    final String label = count == 1 ? 'past session' : 'past sessions';
+    final int? avg = _averageAttendancePercent;
+    if (avg == null) {
+      return '$count $label';
+    }
+    return '$count $label · $avg% avg attendance';
+  }
 
   Future<void> loadClassDetail(String classId) async {
     await _cancelStreams();
@@ -34,6 +62,8 @@ class ClassDetailsViewModel extends ChangeNotifier {
     _isLoading = true;
     _errorMessage = null;
     _codeCopied = false;
+    _pastSessionCount = null;
+    _averageAttendancePercent = null;
     _copiedResetTimer?.cancel();
     notifyListeners();
 
@@ -59,6 +89,8 @@ class ClassDetailsViewModel extends ChangeNotifier {
       );
       _isLoading = false;
       notifyListeners();
+
+      unawaited(_loadHistorySummary(classId, summary.teacherId, initialRoster));
 
       _classSubscription = _classRepository.watchClassById(classId).listen((
         ClassSummary? updatedSummary,
@@ -100,6 +132,74 @@ class ClassDetailsViewModel extends ChangeNotifier {
       _codeCopied = false;
       notifyListeners();
     });
+  }
+
+  Future<void> _loadHistorySummary(
+    String classId,
+    String teacherId,
+    List<EnrolledStudent> initialRoster,
+  ) async {
+    final AttendanceRepository? attendanceRepo = _attendanceRepository;
+    if (attendanceRepo == null) return;
+    try {
+      final List<AttendanceSession> sessions = await attendanceRepo
+          .fetchClassSessions(classId: classId, teacherId: teacherId);
+      if (_detail?.summary.id != classId) return;
+
+      if (sessions.isEmpty) {
+        _pastSessionCount = 0;
+        _averageAttendancePercent = null;
+        notifyListeners();
+        return;
+      }
+
+      final List<List<AttendanceRecord>> recordsPerSession = await Future.wait(
+        sessions.map(
+          (AttendanceSession s) => attendanceRepo.fetchSessionAttendanceRecords(
+            sessionId: s.sessionId,
+            teacherId: teacherId,
+          ),
+        ),
+      );
+      if (_detail?.summary.id != classId) return;
+
+      final List<EnrolledStudent> roster = _detail?.enrolledStudents ?? initialRoster;
+      int totalPresent = 0;
+      int totalExpected = 0;
+      for (final List<AttendanceRecord> records in recordsPerSession) {
+        final int present = records
+            .where((AttendanceRecord r) => r.status == AttendanceRecordStatus.present)
+            .length;
+        final int rejected = records
+            .where((AttendanceRecord r) => r.status == AttendanceRecordStatus.rejected)
+            .length;
+        final Set<String> checkedInIds = records
+            .where((AttendanceRecord r) => r.status != AttendanceRecordStatus.absent)
+            .map((AttendanceRecord r) => r.studentId)
+            .toSet();
+        final int missingCount = roster
+            .where(
+              (EnrolledStudent s) =>
+                  !checkedInIds.any((String uid) => s.matchesUid(uid)),
+            )
+            .length;
+        final int explicitAbsent = records
+            .where((AttendanceRecord r) => r.status == AttendanceRecordStatus.absent)
+            .length;
+        final int absent = missingCount > 0 ? missingCount : explicitAbsent;
+
+        totalPresent += present;
+        totalExpected += present + rejected + absent;
+      }
+
+      _pastSessionCount = sessions.length;
+      _averageAttendancePercent = totalExpected > 0
+          ? ((totalPresent / totalExpected) * 100).round()
+          : null;
+      notifyListeners();
+    } catch (_) {
+      // Non-fatal: keep fallback subtitle on Screen 04 when offline/unavailable.
+    }
   }
 
   Future<void> _cancelStreams() async {

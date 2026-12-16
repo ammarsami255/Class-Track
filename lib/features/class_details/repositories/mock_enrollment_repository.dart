@@ -23,6 +23,12 @@ class MockEnrollmentRepository implements EnrollmentRepository {
       classId: classId,
       teacherId: teacherId,
     );
+    await for (final _ in _store.updates.stream) {
+      yield await fetchClassEnrollments(
+        classId: classId,
+        teacherId: teacherId,
+      );
+    }
   }
 
   @override
@@ -36,15 +42,44 @@ class MockEnrollmentRepository implements EnrollmentRepository {
     return _store.rosterByClassId[classId] ?? const <EnrolledStudent>[];
   }
 
+  bool _matchesStudent(EnrolledStudent s, String classId, String studentId) {
+    return s.matchesUid(studentId) || s.id == '${classId}_$studentId';
+  }
+
   @override
   Future<List<String>> fetchStudentEnrolledClassIds(String studentId) async {
     final List<String> result = <String>[];
     _store.rosterByClassId.forEach((String classId, List<EnrolledStudent> list) {
-      if (list.any((EnrolledStudent s) => s.id == studentId)) {
+      if (list.any((EnrolledStudent s) => _matchesStudent(s, classId, studentId))) {
         result.add(classId);
       }
     });
     return result;
+  }
+
+  @override
+  Stream<List<EnrolledStudent>> watchStudentEnrollments(
+    String studentId,
+  ) async* {
+    List<EnrolledStudent> buildList() {
+      final List<EnrolledStudent> entries = <EnrolledStudent>[];
+      _store.rosterByClassId.forEach((
+        String classId,
+        List<EnrolledStudent> list,
+      ) {
+        for (final EnrolledStudent s in list) {
+          if (_matchesStudent(s, classId, studentId)) {
+            entries.add(s.classId.isEmpty ? s.copyWith(classId: classId) : s);
+          }
+        }
+      });
+      return entries;
+    }
+
+    yield buildList();
+    await for (final _ in _store.updates.stream) {
+      yield buildList();
+    }
   }
 
   @override
@@ -72,6 +107,7 @@ class MockEnrollmentRepository implements EnrollmentRepository {
     final EnrolledStudent created = EnrolledStudent(
       id: enrollmentId,
       classId: target.id,
+      userId: student.uid,
       fullName: student.fullName,
       studentId: student.academicId,
       attendancePercent: 100,
@@ -83,6 +119,7 @@ class MockEnrollmentRepository implements EnrollmentRepository {
     _store.classes[classIdx] = target.copyWith(
       enrolledCount: target.enrolledCount + 1,
     );
+    _store.notifyChanged();
     return created;
   }
 }

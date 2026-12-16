@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../features/authentication/models/auth_user.dart';
 import '../../features/class_details/models/class_detail.dart';
 import '../../features/class_details/models/enrolled_student.dart';
@@ -11,6 +13,13 @@ class MockClassTrackStore {
   final List<ClassSummary> classes = <ClassSummary>[];
   final Map<String, List<EnrolledStudent>> rosterByClassId =
       <String, List<EnrolledStudent>>{};
+  final StreamController<void> updates = StreamController<void>.broadcast();
+
+  void notifyChanged() {
+    if (!updates.isClosed) {
+      updates.add(null);
+    }
+  }
 
   AuthUser? currentUser;
 

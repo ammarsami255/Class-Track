@@ -188,6 +188,18 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
       </section>
 
+      <!-- Session & Quiz History Link -->
+      <a href="../teacher-history/TeacherClassHistory.html" class="rounded-lg bg-surface border border-outline-variant px-md py-md flex items-center justify-between gap-sm hover:bg-surface-elevated transition-colors duration-state-change">
+        <div class="flex items-center gap-sm">
+          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">history</span>
+          <div>
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Session &amp; Quiz History</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">12 past sessions · 89% avg attendance</p>
+          </div>
+        </div>
+        <span class="material-symbols-outlined text-[20px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+      </a>
+
       <!-- Enrolled Students List -->
       <section aria-label="Enrolled students" class="flex flex-col gap-sm">
         <div class="flex items-center justify-between">

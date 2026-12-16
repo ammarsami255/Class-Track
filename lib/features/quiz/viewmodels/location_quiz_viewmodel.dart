@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/location_service.dart';
+import '../../attendance/models/attendance_record.dart';
 import '../../attendance/models/attendance_session.dart';
 import '../../attendance/repositories/attendance_repository.dart';
 import '../../authentication/models/auth_user.dart';
@@ -43,6 +44,7 @@ class QuizResultArgs {
   final QuizSubmission submission;
   final double? distanceMeters;
   final bool isPreviewMode;
+  final String? returnButtonLabel;
 
   const QuizResultArgs({
     required this.classSummary,
@@ -51,6 +53,7 @@ class QuizResultArgs {
     required this.submission,
     this.distanceMeters,
     this.isPreviewMode = false,
+    this.returnButtonLabel,
   });
 }
 
@@ -94,9 +97,15 @@ class LocationQuizViewModel extends ChangeNotifier {
   double? _distanceMeters;
   LocationReading? _studentLocation;
   String? _locationErrorMessage;
+  LocationErrorType? _locationErrorType;
+  bool _isNetworkError = false;
   int _remainingSeconds = 120;
   DateTime? _liveSessionExpiry;
+  AttendanceSession? _liveSession;
+  QuizSubmission? _existingSubmission;
+  AttendanceRecord? _existingRecord;
   Timer? _countdownTimer;
+  StreamSubscription<AttendanceSession?>? _sessionSub;
 
   Quiz? get quiz => _quiz;
   List<QuizQuestion> get displayedQuestions =>
@@ -108,9 +117,32 @@ class LocationQuizViewModel extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
   double? get distanceMeters => _distanceMeters;
   String? get locationErrorMessage => _locationErrorMessage;
+  LocationErrorType? get locationErrorType => _locationErrorType;
+  bool get isNetworkError => _isNetworkError;
+  QuizSubmission? get existingSubmission => _existingSubmission;
+  bool get isAlreadySubmitted => _existingSubmission != null;
   int get remainingSeconds => _remainingSeconds;
-  bool get isExpired => !_isPreviewMode && _remainingSeconds <= 0;
+  bool get isExpired =>
+      !_isPreviewMode &&
+      (_remainingSeconds <= 0 ||
+          (_liveSession != null &&
+              _liveSession!.status != AttendanceSessionStatus.active));
   bool get _isPreviewMode => _args?.isPreviewMode ?? false;
+
+  String? get recoveryActionLabel {
+    final LocationErrorType? type = _locationErrorType;
+    if (type != null) {
+      return switch (type) {
+        LocationErrorType.serviceDisabled => 'Enable Location',
+        LocationErrorType.permissionDenied => 'Enable Location',
+        LocationErrorType.permissionDeniedForever => 'Open App Settings',
+        LocationErrorType.mockedLocation ||
+        LocationErrorType.unavailable => 'Retry GPS',
+      };
+    }
+    if (_isNetworkError) return 'Retry';
+    return null;
+  }
 
   bool get isWithinAllowedRadius {
     if (_isPreviewMode) return true;
@@ -186,11 +218,19 @@ class LocationQuizViewModel extends ChangeNotifier {
 
   Future<void> initialize(LocationQuizArgs args) async {
     _countdownTimer?.cancel();
+    await _sessionSub?.cancel();
+    _sessionSub = null;
+
     _args = args;
     _isLoading = true;
     _isSubmitting = false;
     _errorMessage = null;
     _locationErrorMessage = null;
+    _locationErrorType = null;
+    _isNetworkError = false;
+    _liveSession = args.session;
+    _existingSubmission = null;
+    _existingRecord = null;
     _answersByQuestionId.clear();
     _displayedMcqOptionsByQuestion.clear();
     _shuffledRightChoicesByQuestion.clear();
@@ -206,6 +246,30 @@ class LocationQuizViewModel extends ChangeNotifier {
         _isLoading = false;
         notifyListeners();
         return;
+      }
+
+      if (!args.isPreviewMode && args.session != null) {
+        final QuizSubmission? existingSub = await _quizRepository
+            .getStudentSubmission(
+              sessionId: args.session!.sessionId,
+              studentId: args.student.uid,
+            );
+        if (existingSub != null) {
+          _quiz = resolvedQuiz;
+          _canonicalQuestions = List<QuizQuestion>.unmodifiable(
+            args.preloadedQuestions ??
+                await _quizRepository.fetchQuizQuestions(resolvedQuiz.quizId),
+          );
+          _existingSubmission = existingSub;
+          _existingRecord = await _attendanceRepository
+              .getStudentSessionRecord(
+                sessionId: args.session!.sessionId,
+                studentId: args.student.uid,
+              );
+          _isLoading = false;
+          notifyListeners();
+          return;
+        }
       }
 
       final List<QuizQuestion> loadedQuestions =
@@ -263,13 +327,19 @@ class LocationQuizViewModel extends ChangeNotifier {
       }
 
       if (args.session != null && !args.isPreviewMode) {
-        _liveSessionExpiry = args.session!.expiryTime;
-        final Duration remaining = args.session!.expiryTime.difference(
-          DateTime.now(),
-        );
-        _remainingSeconds = remaining.isNegative
-            ? 0
-            : (remaining.inMilliseconds + 999) ~/ 1000;
+        _syncLiveSessionTiming(args.session!);
+        _sessionSub = _attendanceRepository
+            .watchSession(args.session!.sessionId)
+            .listen((AttendanceSession? updated) {
+              if (updated == null) return;
+              _liveSession = updated;
+              _syncLiveSessionTiming(updated);
+              if (updated.status != AttendanceSessionStatus.active ||
+                  _remainingSeconds <= 0) {
+                _countdownTimer?.cancel();
+              }
+              notifyListeners();
+            });
       } else {
         _liveSessionExpiry = null;
         _remainingSeconds = resolvedQuiz.timeLimitSeconds;
@@ -279,14 +349,30 @@ class LocationQuizViewModel extends ChangeNotifier {
       _isLoading = false;
       notifyListeners();
 
-      if (!args.isPreviewMode && args.session != null) {
+      if (!args.isPreviewMode && args.session != null && !isExpired) {
         await refreshLocation();
       }
-    } catch (_) {
-      _errorMessage = 'Unable to load quiz questions.';
+    } catch (error) {
+      _isNetworkError = _looksLikeNetworkError(error);
+      _errorMessage = _isNetworkError
+          ? 'Check your Wi-Fi or mobile data connection to load this quiz.'
+          : 'Unable to load quiz questions.';
       _isLoading = false;
       notifyListeners();
     }
+  }
+
+  void _syncLiveSessionTiming(AttendanceSession session) {
+    _liveSession = session;
+    _liveSessionExpiry = session.expiryTime;
+    if (session.status != AttendanceSessionStatus.active) {
+      _remainingSeconds = 0;
+      return;
+    }
+    final Duration remaining = session.expiryTime.difference(DateTime.now());
+    _remainingSeconds = remaining.isNegative
+        ? 0
+        : (remaining.inMilliseconds + 999) ~/ 1000;
   }
 
   void _startCountdownTimer() {
@@ -313,22 +399,61 @@ class LocationQuizViewModel extends ChangeNotifier {
   }
 
   Future<void> refreshLocation() async {
-    final AttendanceSession? session = _args?.session;
+    final AttendanceSession? session = _liveSession ?? _args?.session;
     if (session == null || _isPreviewMode) return;
 
     _locationErrorMessage = null;
+    _locationErrorType = null;
     try {
       final LocationReading reading = await _locationService.getCurrentLocation();
       _studentLocation = reading;
       _distanceMeters = session.teacherLocation.distanceMetersTo(
         reading.coordinates,
       );
+      if (_errorMessage != null && !_isNetworkError) {
+        _errorMessage = null;
+      }
     } on LocationException catch (e) {
+      _locationErrorType = e.type;
       _locationErrorMessage = e.message;
     } catch (_) {
+      _locationErrorType = LocationErrorType.unavailable;
       _locationErrorMessage = 'Unable to verify GPS location.';
     }
     notifyListeners();
+  }
+
+  /// Launches the appropriate OS recovery surface when GPS fails on Screen 11.
+  Future<void> openRecoverySettings() async {
+    switch (_locationErrorType) {
+      case LocationErrorType.serviceDisabled:
+        await _locationService.openLocationSettings();
+      case LocationErrorType.permissionDeniedForever:
+        await _locationService.openAppSettings();
+      case LocationErrorType.permissionDenied:
+      case LocationErrorType.mockedLocation:
+      case LocationErrorType.unavailable:
+      case null:
+        break;
+    }
+    await refreshLocation();
+  }
+
+  /// Builds [QuizResultArgs] for an already-recorded submission (`FR6`).
+  QuizResultArgs? buildExistingResultArgs() {
+    final LocationQuizArgs? args = _args;
+    final Quiz? activeQuiz = _quiz;
+    final QuizSubmission? existing = _existingSubmission;
+    if (args == null || activeQuiz == null || existing == null) return null;
+
+    return QuizResultArgs(
+      classSummary: args.classSummary,
+      quiz: activeQuiz,
+      questions: _canonicalQuestions,
+      submission: existing,
+      distanceMeters: _existingRecord?.distance,
+      isPreviewMode: false,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -433,11 +558,13 @@ class LocationQuizViewModel extends ChangeNotifier {
     if (!args.isPreviewMode && args.session != null) {
       await refreshLocation();
       if (_locationErrorMessage != null) {
+        _isNetworkError = false;
         _errorMessage = _locationErrorMessage;
         notifyListeners();
         return null;
       }
       if (!isWithinAllowedRadius) {
+        _isNetworkError = false;
         _errorMessage =
             'Outside allowed area (${_distanceMeters?.round() ?? '--'}m / ${args.session!.allowedRadius.round()}m).';
         notifyListeners();
@@ -447,6 +574,7 @@ class LocationQuizViewModel extends ChangeNotifier {
 
     _isSubmitting = true;
     _errorMessage = null;
+    _isNetworkError = false;
     notifyListeners();
 
     try {
@@ -480,6 +608,7 @@ class LocationQuizViewModel extends ChangeNotifier {
             quizTotal: submission.totalQuestions,
           );
         }
+        _existingSubmission = submission;
       }
 
       _countdownTimer?.cancel();
@@ -494,17 +623,45 @@ class LocationQuizViewModel extends ChangeNotifier {
         distanceMeters: _distanceMeters,
         isPreviewMode: args.isPreviewMode,
       );
-    } catch (_) {
-      _errorMessage = 'Unable to submit quiz right now. Check connection and try again.';
+    } on StateError catch (_) {
+      // Duplicate submission conflict (`FR6`).
+      if (!args.isPreviewMode && args.session != null) {
+        _existingSubmission = await _quizRepository.getStudentSubmission(
+          sessionId: args.session!.sessionId,
+          studentId: args.student.uid,
+        );
+      }
+      _errorMessage = 'Your quiz response was already submitted for this session.';
+      _isSubmitting = false;
+      notifyListeners();
+      return null;
+    } catch (error) {
+      _isNetworkError = _looksLikeNetworkError(error);
+      _errorMessage = _isNetworkError
+          ? 'No internet connection. Check your connection and tap Retry.'
+          : 'Unable to submit quiz right now. Check connection and try again.';
       _isSubmitting = false;
       notifyListeners();
       return null;
     }
   }
 
+  bool _looksLikeNetworkError(Object error) {
+    final String text = error.toString().toLowerCase();
+    return text.contains('socket') ||
+        text.contains('network') ||
+        text.contains('internet') ||
+        text.contains('offline') ||
+        text.contains('failed host lookup') ||
+        text.contains('client is offline') ||
+        text.contains('connection') ||
+        text.contains('unavailable');
+  }
+
   @override
   void dispose() {
     _countdownTimer?.cancel();
+    unawaited(_sessionSub?.cancel());
     super.dispose();
   }
 }
