@@ -2,21 +2,32 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/widgets/app_bottom_nav_bar.dart';
+import '../../features/attendance/viewmodels/start_session_viewmodel.dart';
+import '../../features/attendance/views/start_session_screen.dart';
 import '../../features/authentication/models/auth_user.dart';
 import '../../features/authentication/viewmodels/authentication_viewmodel.dart';
 import '../../features/authentication/views/authentication_screen.dart';
 import '../../features/class_details/views/class_details_screen.dart';
 import '../../features/profile_identity/views/profile_identity_screen.dart';
+import '../../features/quiz/models/quiz_draft.dart';
+import '../../features/quiz/viewmodels/location_quiz_viewmodel.dart';
+import '../../features/quiz/views/location_quiz_screen.dart';
+import '../../features/quiz/views/quiz_editor_screen.dart';
+import '../../features/quiz/views/quiz_result_screen.dart';
 import '../../features/teacher_classes/models/class_summary.dart';
 import '../../features/teacher_classes/viewmodels/teacher_classes_viewmodel.dart';
 import '../../features/teacher_classes/views/teacher_classes_home_screen.dart';
 
-/// Named routes for the first four ClassTrack features.
+/// Named routes for ClassTrack screens.
 abstract final class AppRoutes {
   static const String authentication = '/';
   static const String profile = '/profile';
   static const String teacherWorkspace = '/teacher';
   static const String classDetails = '/class-details';
+  static const String startSession = '/start-session';
+  static const String quizEditor = '/quiz-editor';
+  static const String locationQuiz = '/location-quiz';
+  static const String quizResult = '/quiz-result';
 }
 
 /// Centralized navigation generator linking Authentication, Profile, Teacher Classes, and Class Details.
@@ -45,6 +56,7 @@ abstract final class AppRouter {
           settings: settings,
           builder: (BuildContext context) => ProfileIdentityScreen(
             onSignedOut: () {
+              context.read<StartSessionViewModel>().clear();
               context.read<TeacherClassesViewModel>().clear();
               context.read<AuthenticationViewModel>().resetSessionState();
               Navigator.of(context).pushNamedAndRemoveUntil(
@@ -82,6 +94,58 @@ abstract final class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => ClassDetailsScreen(classId: classId),
+        );
+
+      case AppRoutes.startSession:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! StartSessionArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => StartSessionScreen(args: rawArgs),
+        );
+
+      case AppRoutes.quizEditor:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! QuizEditorArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<QuizEditorResult?>(
+          settings: settings,
+          builder: (_) => QuizEditorScreen(args: rawArgs),
+        );
+
+      case AppRoutes.locationQuiz:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! LocationQuizArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => LocationQuizScreen(args: rawArgs),
+        );
+
+      case AppRoutes.quizResult:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! QuizResultArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => QuizResultScreen(args: rawArgs),
         );
 
       default:
@@ -165,6 +229,7 @@ class _TeacherWorkspaceShellState extends State<TeacherWorkspaceShell> {
               showBottomNavigation: false,
               onClassesTabSelected: () => _selectTab(AppNavTab.classes),
               onSignedOut: () {
+                context.read<StartSessionViewModel>().clear();
                 context.read<TeacherClassesViewModel>().clear();
                 context.read<AuthenticationViewModel>().resetSessionState();
                 Navigator.of(context).pushNamedAndRemoveUntil(

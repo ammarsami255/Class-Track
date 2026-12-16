@@ -7,6 +7,110 @@ import '../models/quiz_question.dart';
 import '../models/quiz_submission.dart';
 import 'quiz_repository.dart';
 
+/// Pure evaluation helper computing dynamic marks, auto-graded counts, and review flags.
+QuizSubmission buildEvaluatedSubmission({
+  required String submissionId,
+  required Quiz quiz,
+  required List<QuizQuestion> questions,
+  required AuthUser student,
+  List<int>? selectedAnswers,
+  List<QuizQuestionAnswer>? questionAnswers,
+  DateTime? submittedAt,
+}) {
+  if (questions.isEmpty) {
+    throw ArgumentError('Quiz has no questions to grade.');
+  }
+
+  final Map<String, QuizQuestionAnswer> providedByQuestionId =
+      <String, QuizQuestionAnswer>{};
+  if (questionAnswers != null) {
+    for (final QuizQuestionAnswer qa in questionAnswers) {
+      providedByQuestionId[qa.questionId] = qa;
+    }
+  } else if (selectedAnswers != null) {
+    if (selectedAnswers.length != questions.length) {
+      throw ArgumentError(
+        'Expected ${questions.length} answers, received ${selectedAnswers.length}.',
+      );
+    }
+    for (int i = 0; i < questions.length; i++) {
+      final QuizQuestion q = questions[i];
+      providedByQuestionId[q.questionId] = QuizQuestionAnswer(
+        questionId: q.questionId,
+        type: q.type,
+        selectedOptionIndices: <int>[selectedAnswers[i]],
+      );
+    }
+  } else {
+    throw ArgumentError('Either questionAnswers or selectedAnswers is required.');
+  }
+
+  final List<QuizQuestionAnswer> gradedAnswers = <QuizQuestionAnswer>[];
+  final List<int> legacyIntAnswers = <int>[];
+  double earnedMarks = 0.0;
+  double totalMarks = 0.0;
+  double autoGradedMaxMarks = 0.0;
+  int autoCorrectCount = 0;
+  bool hasPendingManualReview = false;
+
+  for (int i = 0; i < questions.length; i++) {
+    final QuizQuestion question = questions[i];
+    totalMarks += question.points;
+
+    final QuizQuestionAnswer raw =
+        providedByQuestionId[question.questionId] ??
+        QuizQuestionAnswer(
+          questionId: question.questionId,
+          type: question.type,
+        );
+    final QuizQuestionAnswer evaluated = raw.evaluateAgainst(question);
+    gradedAnswers.add(evaluated);
+
+    if (evaluated.requiresManualReview) {
+      hasPendingManualReview = true;
+    } else {
+      autoGradedMaxMarks += question.points;
+      earnedMarks += evaluated.earnedMarks;
+      if (evaluated.isCorrect == true) {
+        autoCorrectCount++;
+      }
+    }
+
+    legacyIntAnswers.add(
+      evaluated.selectedOptionIndices.isNotEmpty
+          ? evaluated.selectedOptionIndices.first
+          : -1,
+    );
+  }
+
+  final double passingPercent = quiz.passingScorePercent;
+  final bool passed = totalMarks <= 0
+      ? true
+      : ((earnedMarks / totalMarks) * 100.0) >= passingPercent;
+
+  return QuizSubmission(
+    submissionId: submissionId,
+    quizId: quiz.quizId,
+    sessionId: quiz.sessionId,
+    classId: quiz.classId,
+    teacherId: quiz.teacherId,
+    studentId: student.uid,
+    studentName: student.fullName,
+    studentAcademicId: student.academicId,
+    answers: legacyIntAnswers,
+    questionAnswers: gradedAnswers,
+    score: autoCorrectCount,
+    totalQuestions: questions.length,
+    earnedMarks: earnedMarks,
+    totalMarks: totalMarks,
+    autoGradedMaxMarks: autoGradedMaxMarks,
+    hasPendingManualReview: hasPendingManualReview,
+    passingScorePercent: passingPercent,
+    passed: passed,
+    submittedAt: submittedAt ?? DateTime.now(),
+  );
+}
+
 /// Cloud Firestore implementation of [QuizRepository].
 class FirestoreQuizRepository implements QuizRepository {
   final FirebaseFirestore _firestore;
@@ -24,12 +128,37 @@ class FirestoreQuizRepository implements QuizRepository {
     required Quiz quiz,
     required List<QuizQuestion> questions,
   }) async {
-    if (questions.length != 5) {
-      throw ArgumentError('ClassTrack quizzes require exactly 5 questions.');
+    if (questions.isEmpty) {
+      throw ArgumentError('ClassTrack quizzes require at least 1 question.');
     }
 
+    final bool isUpdatingExisting = quiz.quizId.isNotEmpty;
     final DocumentReference<Map<String, dynamic>> quizRef =
-        quiz.quizId.isNotEmpty ? _quizzes.doc(quiz.quizId) : _quizzes.doc();
+        isUpdatingExisting ? _quizzes.doc(quiz.quizId) : _quizzes.doc();
+
+    final Set<String> nextIds = <String>{};
+    for (int i = 0; i < questions.length; i++) {
+      final QuizQuestion q = questions[i];
+      nextIds.add(q.questionId.isNotEmpty ? q.questionId : 'q_$i');
+    }
+
+    final List<DocumentReference<Map<String, dynamic>>> staleQuestionRefs =
+        <DocumentReference<Map<String, dynamic>>>[];
+    if (isUpdatingExisting) {
+      final QuerySnapshot<Map<String, dynamic>> existingQuestions =
+          await quizRef.collection(FirestoreCollections.questions).get();
+      for (final QueryDocumentSnapshot<Map<String, dynamic>> doc
+          in existingQuestions.docs) {
+        if (!nextIds.contains(doc.id)) {
+          staleQuestionRefs.add(doc.reference);
+        }
+      }
+    }
+
+    final double totalMarks = questions.fold<double>(
+      0.0,
+      (double sum, QuizQuestion q) => sum + q.points,
+    );
 
     final WriteBatch batch = _firestore.batch();
     batch.set(quizRef, <String, dynamic>{
@@ -38,22 +167,46 @@ class FirestoreQuizRepository implements QuizRepository {
       'classId': quiz.classId,
       'teacherId': quiz.teacherId,
       'title': quiz.title,
-      'questionCount': 5,
+      'description': quiz.description,
+      'questionCount': questions.length,
+      'totalMarks': totalMarks,
+      'timeLimitSeconds': quiz.timeLimitSeconds,
+      'passingScorePercent': quiz.passingScorePercent,
+      'randomizeQuestions': quiz.randomizeQuestions,
+      'randomizeOptions': quiz.randomizeOptions,
       'createdAt': FieldValue.serverTimestamp(),
     });
 
+    for (final DocumentReference<Map<String, dynamic>> staleRef
+        in staleQuestionRefs) {
+      batch.delete(staleRef);
+    }
+
+    final List<QuizQuestion> persistedQuestions = <QuizQuestion>[];
     for (int i = 0; i < questions.length; i++) {
       final QuizQuestion q = questions[i];
       final String qId = q.questionId.isNotEmpty ? q.questionId : 'q_$i';
+      final QuizQuestion ordered = QuizQuestion(
+        questionId: qId,
+        order: i,
+        title: q.title,
+        prompt: q.prompt,
+        type: q.type,
+        options: q.options,
+        allowMultipleAnswers: q.allowMultipleAnswers,
+        correctOptionIndices: q.correctOptionIndices,
+        acceptedAnswers: q.acceptedAnswers,
+        caseSensitive: q.caseSensitive,
+        sampleAnswer: q.sampleAnswer,
+        matchingPairs: q.matchingPairs,
+        points: q.points,
+        attachmentUrl: q.attachmentUrl,
+        explanation: q.explanation,
+      );
+      persistedQuestions.add(ordered);
       batch.set(
         quizRef.collection(FirestoreCollections.questions).doc(qId),
-        <String, dynamic>{
-          'questionId': qId,
-          'order': i,
-          'prompt': q.prompt,
-          'options': q.options,
-          'correctOptionIndex': q.correctOptionIndex,
-        },
+        ordered.toMap(),
       );
     }
 
@@ -65,7 +218,13 @@ class FirestoreQuizRepository implements QuizRepository {
       classId: quiz.classId,
       teacherId: quiz.teacherId,
       title: quiz.title,
-      questionCount: 5,
+      description: quiz.description,
+      questionCount: persistedQuestions.length,
+      totalMarks: totalMarks,
+      timeLimitSeconds: quiz.timeLimitSeconds,
+      passingScorePercent: quiz.passingScorePercent,
+      randomizeQuestions: quiz.randomizeQuestions,
+      randomizeOptions: quiz.randomizeOptions,
       createdAt: DateTime.now(),
     );
   }
@@ -99,49 +258,25 @@ class FirestoreQuizRepository implements QuizRepository {
     required Quiz quiz,
     required List<QuizQuestion> questions,
     required AuthUser student,
-    required List<int> selectedAnswers,
+    List<int>? selectedAnswers,
+    List<QuizQuestionAnswer>? questionAnswers,
   }) async {
-    if (questions.length != 5 || selectedAnswers.length != 5) {
-      throw ArgumentError('Exactly 5 answers are required.');
-    }
-
-    int score = 0;
-    for (int i = 0; i < 5; i++) {
-      if (selectedAnswers[i] == questions[i].correctOptionIndex) {
-        score++;
-      }
-    }
-
     final String submissionId = '${quiz.sessionId}_${student.uid}';
-    await _submissions.doc(submissionId).set(<String, dynamic>{
-      'submissionId': submissionId,
-      'quizId': quiz.quizId,
-      'sessionId': quiz.sessionId,
-      'classId': quiz.classId,
-      'teacherId': quiz.teacherId,
-      'studentId': student.uid,
-      'studentName': student.fullName,
-      'studentAcademicId': student.academicId,
-      'answers': selectedAnswers,
-      'score': score,
-      'totalQuestions': 5,
-      'submittedAt': FieldValue.serverTimestamp(),
-    });
-
-    return QuizSubmission(
+    final QuizSubmission submission = buildEvaluatedSubmission(
       submissionId: submissionId,
-      quizId: quiz.quizId,
-      sessionId: quiz.sessionId,
-      classId: quiz.classId,
-      teacherId: quiz.teacherId,
-      studentId: student.uid,
-      studentName: student.fullName,
-      studentAcademicId: student.academicId,
-      answers: selectedAnswers,
-      score: score,
-      totalQuestions: 5,
-      submittedAt: DateTime.now(),
+      quiz: quiz,
+      questions: questions,
+      student: student,
+      selectedAnswers: selectedAnswers,
+      questionAnswers: questionAnswers,
     );
+
+    final Map<String, dynamic> payload = submission.toMap()
+      ..['submittedAt'] = FieldValue.serverTimestamp();
+
+    await _submissions.doc(submissionId).set(payload);
+
+    return submission;
   }
 
   @override

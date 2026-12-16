@@ -1,15 +1,35 @@
 import 'package:flutter/material.dart';
 
+import '../constants/app_constants.dart';
 import '../theme/app_colors.dart';
 
-/// NCTU-inspired geometric brand mark matching the SVG in 01_authentication.
+/// NCTU-inspired geometric brand mark matching the SVG in 01_authentication and bundled logo asset.
 class NctuLogoMark extends StatelessWidget {
   final double size;
+  final bool useAsset;
 
-  const NctuLogoMark({super.key, this.size = 36});
+  const NctuLogoMark({
+    super.key,
+    this.size = 36,
+    this.useAsset = false,
+  });
+
+  const NctuLogoMark.asset({
+    super.key,
+    this.size = 36,
+  }) : useAsset = true;
 
   @override
   Widget build(BuildContext context) {
+    if (useAsset) {
+      return Image.asset(
+        AppConstants.logoAssetPath,
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        semanticLabel: AppConstants.appName,
+      );
+    }
     return SizedBox(
       width: size,
       height: size,

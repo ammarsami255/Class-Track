@@ -65,13 +65,13 @@ Centralized collection names live in `FirestoreCollections` (`lib/core/utils/fir
 - Deterministic composite ID enforces one record per student per session (`${sessionId}_${student.uid}`).
 - Observed fields: `recordId`, `sessionId`, `classId`, `teacherId`, `studentId`, `studentName`, `studentAcademicId`, `timestamp` (Timestamp), `studentLocation` (`{latitude: double, longitude: double}`), `distance` (double meters), `status` (`"present"` | `"rejected"` | `"absent"`), optional `quizScore` (int), optional `quizTotal` (int).
 
-### 7. `quizzes/{quizId}` + Subcollection `questions/{questionId}` *(Verified: 1 quiz doc + `q_0..q_4` live)*
-- `quizzes/{quizId}` fields: `quizId`, `sessionId`, `classId`, `teacherId`, `title`, `questionCount` (enforced `== 5`), `createdAt` (Timestamp).
-- `quizzes/{quizId}/questions/{questionId}` fields (`q_0`..`q_4`): `questionId`, `order` (int `0..4`), `prompt` (String), `options` (`List<String>`), `correctOptionIndex` (int).
+### 7. `quizzes/{quizId}` + Subcollection `questions/{questionId}` *(Verified schema; supports dynamic `1..100` questions & legacy `5`-question docs)*
+- `quizzes/{quizId}` fields: `quizId`, `sessionId`, `classId`, `teacherId`, `title`, `description`, `questionCount` (`int`, `1..100` in updated `firestore.rules`), `totalMarks` (double), `timeLimitSeconds` (int, default `120`), `passingScorePercent` (double, default `60.0`), `randomizeQuestions` (bool), `randomizeOptions` (bool), `createdAt` (Timestamp).
+- `quizzes/{quizId}/questions/{questionId}` fields (`q_0..`): `questionId`, `order` (int), `title` (String), `prompt` (String), `type` (`"mcq"` | `"true_false"` | `"short_answer"` | `"essay"` | `"fill_in_the_blank"` | `"matching"`), `options` (`List<String>`), `allowMultipleAnswers` (bool), `correctOptionIndex` (int, legacy compat), `correctOptionIndices` (`List<int>`), `acceptedAnswers` (`List<String>`), `caseSensitive` (bool), `sampleAnswer` (optional String), `matchingPairs` (`List<{leftItem, rightItem}>`), `points` (double), `attachmentUrl` (optional String), `explanation` (optional String). *(Omitting `type` defaults safely to `'mcq'` for backward compatibility.)*
 
-### 8. `quiz_submissions/{sessionId}_{studentId}` *(Verified: 1 document live)*
+### 8. `quiz_submissions/{sessionId}_{studentId}` *(Verified schema; accepts dynamic multi-type & legacy `5`-int payloads)*
 - Deterministic composite ID enforces single quiz attempt per student per session (`${quiz.sessionId}_${student.uid}`).
-- Observed fields: `submissionId`, `quizId`, `sessionId`, `classId`, `teacherId`, `studentId`, `studentName`, `studentAcademicId`, `answers` (`List<int>` length 5), `score` (int), `totalQuestions` (`5`), `submittedAt` (Timestamp).
+- Observed/supported fields: `submissionId`, `quizId`, `sessionId`, `classId`, `teacherId`, `studentId`, `studentName`, `studentAcademicId`, `answers` (`List<int>` kept for legacy `FR5`/legacy doc compat), `questionAnswers` (`List<QuizQuestionAnswer>` maps keyed by `questionId` + `type` + `selectedOptionIndices` / `textAnswer` / `blankAnswers` / `matchingSelections` / `earnedMarks` / `requiresManualReview`), `score` (int), `totalQuestions` (int), `earnedMarks` (double), `totalMarks` (double), `autoGradedMaxMarks` (double), `hasPendingManualReview` (bool), `passingScorePercent` (double), `passed` (bool), `submittedAt` (Timestamp).
 
 ---
 
@@ -119,8 +119,9 @@ Currently `EnrollmentRepository` only provides `Future<List<String>> fetchStuden
 
 ## 6. Security Rules Behavior & Backend Validation Analysis
 
-### Verified Behavior in Deployed `firestore.rules`
+### Verified Behavior in Deployed `firestore.rules` (Deploy Job `1797418323583`)
 The existing deployed `firestore.rules` protects all 8 top-level collections plus the `questions` subcollection and enforces:
+- Dynamic quiz creation (`questionCount >= 1 && <= 100`) and dual-format `quiz_submissions` (`questionAnswers` + `earnedMarks`/`totalMarks` OR legacy `answers: [int]`) while keeping legacy 5-question docs intact.
 - **User profiles (`users/{uid}`):** Authenticated owner reads own profile; `role` is immutable once created.
 - **Classes (`classes/{classId}`) & `join_codes`:** Only the owning teacher manages class records; students can look up valid `join_codes/{code}`.
 - **Enrollments (`enrollments/{classId}_{studentId}`):** Students create only their own deterministic enrollment doc (`studentId == request.auth.uid`); teachers read rosters only for their own classes.

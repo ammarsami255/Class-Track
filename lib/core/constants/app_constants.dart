@@ -5,4 +5,5 @@ abstract final class AppConstants {
   static const String academicIdSubtitle = 'NCTU Academic ID';
   static const String academicTerm = 'Academic Term 2026/27';
   static const String appVersion = 'v2.4';
+  static const String logoAssetPath = 'assets/Logo/logo.png';
 }

@@ -43,9 +43,9 @@ lib/
     ├── authentication/                            # COMPLETE UI + MVVM + Mock & FirebaseAuth repositories
     ├── profile_identity/                          # UI + MVVM + Mock & Firestore user/profile repositories (mock OS permissions)
     ├── teacher_classes/                           # COMPLETE UI + MVVM + Mock & Firestore repositories
-    ├── class_details/                             # UI + MVVM + Mock & Firestore enrollment repositories (Launch CTA unwired)
-    ├── attendance/                                # MODELS + REPOSITORIES ONLY (no ViewModels or Views yet)
-    └── quiz/                                      # MODELS + REPOSITORIES ONLY (no ViewModels or Views yet)
+    ├── class_details/                             # COMPLETE UI + MVVM + Mock & Firestore enrollment repositories (Launch CTA -> Screen 05)
+    ├── attendance/                                # MODELS + REPOSITORIES + Feature 05 StartSession VM/View (07 & 10 pending)
+    └── quiz/                                      # MODELS + REPOSITORIES + Dynamic Feature 06 QuizEditor, 11 LocationQuiz, 12 QuizResult (student Home 08 launch pending)
 ```
 
 ---
@@ -57,10 +57,10 @@ The university assignment mandates **MVVM**, the **Repository Pattern**, **Const
 | Layer | Responsibility | Strict Prohibitions | Verified Examples in Codebase |
 |---|---|---|---|
 | **Model** | Pure-Dart domain models, enums, serialization/deserialization (`fromMap`/`toMap`), and pure domain helpers | No `BuildContext`, no Flutter Material imports, no direct Firebase or GPS plugin calls | `AuthUser`, `ClassSummary`, `ClassDetail`, `EnrolledStudent`, `GeoPointData` (pure-Dart Haversine `distanceMetersTo`), `AttendanceSession`, `AttendanceRecord`, `Quiz`, `QuizQuestion`, `QuizSubmission` |
-| **View** | Declarative native Flutter widgets, form controllers/focus management, `Provider`/`Consumer`/`watch` state observation, sending user events to ViewModels | Never call `FirebaseAuth`, `FirebaseFirestore`, `Geolocator`, or `PermissionHandler` directly from widgets | `AuthenticationScreen`, `ProfileIdentityScreen`, `TeacherClassesHomeScreen`, `CreateClassDialog`, `ClassDetailsScreen`, `ProjectorQrDialog` |
-| **ViewModel** | Extends `ChangeNotifier`; holds screen loading/error/success/data state; orchestrates repositories & services via constructor DI; calls `notifyListeners()` safely | Never imports `package:flutter/material.dart` widgets or pushes Navigator routes directly (screens react to state or callbacks) | `AuthenticationViewModel`, `ProfileViewModel`, `TeacherClassesViewModel`, `ClassDetailsViewModel` |
+| **View** | Declarative native Flutter widgets, form controllers/focus management, `Provider`/`Consumer`/`watch` state observation, sending user events to ViewModels | Never call `FirebaseAuth`, `FirebaseFirestore`, `Geolocator`, or `PermissionHandler` directly from widgets | `AuthenticationScreen`, `ProfileIdentityScreen`, `TeacherClassesHomeScreen`, `CreateClassDialog`, `ClassDetailsScreen`, `ProjectorQrDialog`, `StartSessionScreen`, `QuizEditorScreen`, `QuizSettingsSheet`, `LocationQuizScreen`, `QuizResultScreen` |
+| **ViewModel** | Extends `ChangeNotifier`; holds screen loading/error/success/data state; orchestrates repositories & services via constructor DI; calls `notifyListeners()` safely | Never imports `package:flutter/material.dart` widgets or pushes Navigator routes directly (screens react to state or callbacks) | `AuthenticationViewModel`, `ProfileViewModel`, `TeacherClassesViewModel`, `ClassDetailsViewModel`, `StartSessionViewModel`, `QuizEditorViewModel`, `LocationQuizViewModel` |
 | **Repository** | `abstract interface class` contract decoupling domain logic from `FirebaseAuth`, `FirebaseFirestore`, or `MockClassTrackStore`; maps external docs/exceptions to clean domain models | Zero UI dependencies; easily swapped with fakes in `AppProviders.createForTesting()` and `test/viewmodels_test.dart` | `AuthRepository`, `UserRepository`, `ProfileRepository`, `ClassRepository`, `EnrollmentRepository`, `AttendanceRepository`, `QuizRepository` |
-| **Service** | Wraps platform/hardware capabilities (GPS location, OS permissions, QR ML Kit camera, secure storage, in-memory store) behind mockable interfaces | Never embedded in Views | `DevicePermissionsService` (currently only mocked via `MockDevicePermissionsService`) |
+| **Service** | Wraps platform/hardware capabilities (GPS location, OS permissions, QR ML Kit camera, secure storage, in-memory store) behind mockable interfaces | Never embedded in Views | `LocationService` (`GeolocatorLocationService` / `MockLocationService`), `DevicePermissionsService` (still mocked via `MockDevicePermissionsService`) |
 
 ---
 
@@ -81,7 +81,7 @@ All seven repository interfaces live in feature folders and have both **Firebase
 6. **`AttendanceRepository`** (`lib/features/attendance/repositories/attendance_repository.dart`) -> `FirestoreAttendanceRepository` / `MockAttendanceRepository`
    - Methods: `startSession()`, `closeSession()`, `getSession()`, `watchSession()`, `watchSessionAttendanceRecords()`, `getStudentSessionRecord()`, `submitAttendanceRecord()`.
 7. **`QuizRepository`** (`lib/features/quiz/repositories/quiz_repository.dart`) -> `FirestoreQuizRepository` / `MockQuizRepository`
-   - Methods: `createQuizWithQuestions()` (enforces `questions.length == 5`), `getQuiz()`, `fetchQuizQuestions()`, `submitQuizAnswers()`, `getStudentSubmission()`, `watchSessionQuizSubmissions()`.
+   - Methods: `createQuizWithQuestions()` (supports dynamic `1..100` questions & cleans up stale question docs on count shrink), `getQuiz()`, `fetchQuizQuestions()`, `submitQuizAnswers()`, `getStudentSubmission()`, `watchSessionQuizSubmissions()`.
 
 ---
 
@@ -92,12 +92,15 @@ All seven repository interfaces live in feature folders and have both **Firebase
 - **Project choice (`Recommendation – not an explicit assignment requirement`):** `provider: ^6.1.6` is already installed and integrated via `MultiProvider`, `Provider<Repo>.value`, and `ChangeNotifierProvider<ViewModel>`. Future agents **must keep `ChangeNotifier` + `Provider`** and must **not** introduce Bloc, Riverpod, GetX, or MobX alongside it.
 
 ### Constructor Dependency Injection (`lib/app/providers/app_providers.dart`)
-- Production wiring: `AppProviders.create(...)` injects `FirebaseAuth.instance`, `FirebaseFirestore.instance`, `Firestore*`/`Firebase*` repositories, and `MockDevicePermissionsService()` (until replaced by a native service) into ViewModel constructors:
+- Production wiring: `AppProviders.create(...)` injects `FirebaseAuth.instance`, `FirebaseFirestore.instance`, `Firestore*`/`Firebase*` repositories, `GeolocatorLocationService()`, and `MockDevicePermissionsService()` (until replaced by a native service) into ViewModel constructors:
   - `AuthenticationViewModel(authRepository)`
   - `ProfileViewModel(profileRepository)`
   - `TeacherClassesViewModel(classRepository)`
   - `ClassDetailsViewModel(classRepository, enrollmentRepository)`
-- Test wiring: `AppProviders.createForTesting(...)` swaps in `MockClassTrackStore` and `Mock*Repository` implementations so widget tests run deterministically with zero platform channels.
+  - `StartSessionViewModel(attendanceRepository, locationService)`
+  - `QuizEditorViewModel(quizRepository)`
+  - `LocationQuizViewModel(quizRepository, attendanceRepository, locationService)`
+- Test wiring: `AppProviders.createForTesting(...)` swaps in `MockClassTrackStore`, `MockLocationService`, and `Mock*Repository` implementations so widget tests run deterministically with zero platform channels.
 
 ---
 
@@ -109,19 +112,20 @@ All seven repository interfaces live in feature folders and have both **Firebase
   - `UserRole.student` -> **temporarily** pushes replacement `AppRoutes.profile` (`'/profile'`) until `08_student_classes_home` is built.
 - `TeacherWorkspaceShell` (`StatefulWidget`) hosts a 2-tab `Scaffold` (`AppBottomNavBar`: `Classes` / `Profile`) wrapping `TeacherClassesHomeScreen` and `ProfileIdentityScreen` inside an `IndexedStack` plus `PopScope` so tab switching does not lose ViewModel or scroll state.
 - Selecting a class in `TeacherClassesHomeScreen` pushes `AppRoutes.classDetails` (`'/class-details'`) with `selectedClass.id`.
+- Tapping `Launch Session` in `ClassDetailsScreen` pushes `AppRoutes.startSession` (`'/start-session'`) with `StartSessionArgs`, and tapping `Edit Quiz` in Mode 2 pushes `AppRoutes.quizEditor` (`'/quiz-editor'`) with `QuizEditorArgs`, returning `QuizEditorResult` cleanly on save. Inside `QuizEditorScreen`, `Preview` pushes `AppRoutes.locationQuiz` (`'/location-quiz'`) in local preview mode, which transitions on submit to `AppRoutes.quizResult` (`'/quiz-result'`).
 
 ### Recommended Feature Module Expansion (`Recommendation – not an explicit assignment requirement`)
-Extend existing directories rather than rewriting Features `01`–`04`:
-- Complete `lib/features/attendance/` with ViewModels & Views for `05_start_attendance_session`, `07_live_attendance_dashboard`, and `10_mode_1_location_punch_in`.
-- Complete `lib/features/quiz/` with ViewModels & Views for `06_quiz_editor`, `11_mode_2_location_quiz`, and `12_quiz_result`.
+Extend existing directories rather than rewriting Features `01`–`06`:
+- Complete `lib/features/attendance/` with ViewModels & Views for `07_live_attendance_dashboard` and `10_mode_1_location_punch_in` (alongside existing `05`).
+- Complete `lib/features/quiz/` with ViewModels & Views for `11_mode_2_location_quiz` and `12_quiz_result` (alongside existing `06`).
 - Add `lib/features/student_classes/` (`08_student_classes_home`) and `lib/features/qr_scanner/` (`09_qr_code_scanner`), plus shared OS error-recovery handling in `lib/core/` + dedicated route/dialog screens for `13_error_edge_cases`.
-- Introduce a `LocationService` interface under `lib/core/services/` wrapping `geolocator` (`LocationPermission`, `isLocationServiceEnabled()`, `getCurrentPosition()`, and `Position.isMocked` detection), injected via `AppProviders`.
+- Reuse `LocationService` (`lib/core/services/location_service.dart`, backed by `GeolocatorLocationService`) across Mode 1 (`10`) and Mode 2 (`11`).
 
 ---
 
 ## 6. Identified Architecture & Design Gaps
 
-1. **Missing Presentation Layer for `attendance/` & `quiz/`**: Models and repositories exist, but zero ViewModels or Views exist for Features `05`–`07` and `10`–`12`.
+1. **Missing Presentation Layer for Remaining Screens (`07`, `10`, `13`)**: Models and repositories exist, and Screens `05`, `06`, `11`, & `12` are built (with `11` & `12` launchable via `AppRoutes.locationQuiz` and Quiz Editor `Preview`), while Live Dashboard (`07`), Mode 1 (`10`), and dedicated full-screen Edge Cases (`13`) await ViewModels and Views.
 2. **Missing Student Role Workspace (`08`) & QR Scanner (`09`)**: `AppRouter` routes `UserRole.student` to `AppRoutes.profile` as a temporary placeholder (`lib/app/router/app_router.dart` lines 36–38). Wait: note also `Student` needs a 2-tab persistent workspace shell (`Classes` / `Profile`) analogous to `TeacherWorkspaceShell`.
 3. **Mocked OS Permissions in Production DI**: `AppProviders.create()` defaults `DevicePermissionsService` to `MockDevicePermissionsService()` (`lib/app/providers/app_providers.dart` line 51). Production must use a real `permission_handler` / `geolocator` implementation.
 4. **Session Expiry Clock-Skew Risk**: In `FirestoreAttendanceRepository.startSession()` (`lib/features/attendance/repositories/firestore_attendance_repository.dart` lines 36–48), `startTime` uses `FieldValue.serverTimestamp()` while `expiryTime` is calculated from client `DateTime.now().add(duration)`. If a teacher's device clock is skewed, `expiryTime` relative to `request.time` in Firestore Security Rules can misbehave.

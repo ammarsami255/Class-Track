@@ -251,7 +251,8 @@ service cloud.firestore {
 
     // -------------------------------------------------------------------------
     // quizzes/{quizId} and quizzes/{quizId}/questions/{questionId}
-    // Supports 5-question quizzes linked to location_restricted_quiz sessions.
+    // Supports dynamic quizzes (1..100 questions across all question types)
+    // while preserving backward compatibility with existing 5-question quizzes.
     // -------------------------------------------------------------------------
     match /quizzes/{quizId} {
       allow get: if isSignedIn() && (
@@ -265,7 +266,9 @@ service cloud.firestore {
         && request.resource.data.quizId == quizId
         && request.resource.data.teacherId == request.auth.uid
         && isClassTeacher(request.resource.data.classId)
-        && request.resource.data.questionCount == 5
+        && request.resource.data.questionCount is int
+        && request.resource.data.questionCount >= 1
+        && request.resource.data.questionCount <= 100
         && request.resource.data.createdAt == request.time;
 
       allow update, delete: if isTeacher()
@@ -313,12 +316,25 @@ service cloud.firestore {
         && request.resource.data.submissionId == submissionId
         && request.resource.data.studentId == request.auth.uid
         && request.resource.data.submittedAt == request.time
-        && request.resource.data.answers is list
-        && request.resource.data.answers.size() == 5
-        && request.resource.data.totalQuestions == 5
+        && request.resource.data.totalQuestions is int
+        && request.resource.data.totalQuestions >= 1
         && request.resource.data.score is int
         && request.resource.data.score >= 0
-        && request.resource.data.score <= 5
+        && request.resource.data.score <= request.resource.data.totalQuestions
+        && (
+          (
+            request.resource.data.keys().hasAll(['questionAnswers', 'earnedMarks', 'totalMarks'])
+            && request.resource.data.questionAnswers is list
+            && request.resource.data.questionAnswers.size() == request.resource.data.totalQuestions
+            && request.resource.data.earnedMarks is number
+            && request.resource.data.totalMarks is number
+            && request.resource.data.earnedMarks >= 0
+            && request.resource.data.earnedMarks <= request.resource.data.totalMarks
+          ) || (
+            request.resource.data.answers is list
+            && request.resource.data.answers.size() == request.resource.data.totalQuestions
+          )
+        )
         && !exists(/databases/$(database)/documents/quiz_submissions/$(submissionId))
         && isActiveEnrolledStudent(request.resource.data.classId)
         && exists(sessionPath(request.resource.data.sessionId))

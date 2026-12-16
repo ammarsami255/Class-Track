@@ -3,7 +3,7 @@ import '../models/quiz.dart';
 import '../models/quiz_question.dart';
 import '../models/quiz_submission.dart';
 
-/// Repository contract for managing 5-question quizzes and student submissions.
+/// Repository contract for managing dynamic quizzes and student submissions.
 abstract interface class QuizRepository {
   Future<Quiz> createQuizWithQuestions({
     required Quiz quiz,
@@ -18,7 +18,8 @@ abstract interface class QuizRepository {
     required Quiz quiz,
     required List<QuizQuestion> questions,
     required AuthUser student,
-    required List<int> selectedAnswers,
+    List<int>? selectedAnswers,
+    List<QuizQuestionAnswer>? questionAnswers,
   });
 
   Future<QuizSubmission?> getStudentSubmission({

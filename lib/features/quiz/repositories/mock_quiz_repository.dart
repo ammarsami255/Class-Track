@@ -4,9 +4,10 @@ import '../../authentication/models/auth_user.dart';
 import '../models/quiz.dart';
 import '../models/quiz_question.dart';
 import '../models/quiz_submission.dart';
+import 'firestore_quiz_repository.dart';
 import 'quiz_repository.dart';
 
-/// In-memory [QuizRepository] for offline unit/widget testing.
+/// In-memory [QuizRepository] supporting dynamic multi-type quizzes for tests/offline mode.
 class MockQuizRepository implements QuizRepository {
   final Map<String, Quiz> _quizzes = <String, Quiz>{};
   final Map<String, List<QuizQuestion>> _questionsByQuiz =
@@ -20,23 +21,58 @@ class MockQuizRepository implements QuizRepository {
     required Quiz quiz,
     required List<QuizQuestion> questions,
   }) async {
-    if (questions.length != 5) {
-      throw ArgumentError('ClassTrack quizzes require exactly 5 questions.');
+    if (questions.isEmpty) {
+      throw ArgumentError('ClassTrack quizzes require at least 1 question.');
     }
     final String id = quiz.quizId.isNotEmpty
         ? quiz.quizId
         : 'quiz_${DateTime.now().microsecondsSinceEpoch}';
+    final double totalMarks = questions.fold<double>(
+      0.0,
+      (double sum, QuizQuestion q) => sum + q.points,
+    );
+
+    final List<QuizQuestion> persisted = <QuizQuestion>[];
+    for (int i = 0; i < questions.length; i++) {
+      final QuizQuestion q = questions[i];
+      persisted.add(
+        QuizQuestion(
+          questionId: q.questionId.isNotEmpty ? q.questionId : 'q_$i',
+          order: i,
+          title: q.title,
+          prompt: q.prompt,
+          type: q.type,
+          options: q.options,
+          allowMultipleAnswers: q.allowMultipleAnswers,
+          correctOptionIndices: q.correctOptionIndices,
+          acceptedAnswers: q.acceptedAnswers,
+          caseSensitive: q.caseSensitive,
+          sampleAnswer: q.sampleAnswer,
+          matchingPairs: q.matchingPairs,
+          points: q.points,
+          attachmentUrl: q.attachmentUrl,
+          explanation: q.explanation,
+        ),
+      );
+    }
+
     final Quiz stored = Quiz(
       quizId: id,
       sessionId: quiz.sessionId,
       classId: quiz.classId,
       teacherId: quiz.teacherId,
       title: quiz.title,
-      questionCount: 5,
+      description: quiz.description,
+      questionCount: persisted.length,
+      totalMarks: totalMarks,
+      timeLimitSeconds: quiz.timeLimitSeconds,
+      passingScorePercent: quiz.passingScorePercent,
+      randomizeQuestions: quiz.randomizeQuestions,
+      randomizeOptions: quiz.randomizeOptions,
       createdAt: DateTime.now(),
     );
     _quizzes[id] = stored;
-    _questionsByQuiz[id] = List<QuizQuestion>.unmodifiable(questions);
+    _questionsByQuiz[id] = List<QuizQuestion>.unmodifiable(persisted);
     return stored;
   }
 
@@ -53,11 +89,9 @@ class MockQuizRepository implements QuizRepository {
     required Quiz quiz,
     required List<QuizQuestion> questions,
     required AuthUser student,
-    required List<int> selectedAnswers,
+    List<int>? selectedAnswers,
+    List<QuizQuestionAnswer>? questionAnswers,
   }) async {
-    if (questions.length != 5 || selectedAnswers.length != 5) {
-      throw ArgumentError('Exactly 5 answers are required.');
-    }
     final String submissionId = '${quiz.sessionId}_${student.uid}';
     final List<QuizSubmission> current = List<QuizSubmission>.from(
       _submissionsBySession[quiz.sessionId] ?? const <QuizSubmission>[],
@@ -66,26 +100,13 @@ class MockQuizRepository implements QuizRepository {
       throw StateError('Quiz already submitted for this session.');
     }
 
-    int score = 0;
-    for (int i = 0; i < 5; i++) {
-      if (selectedAnswers[i] == questions[i].correctOptionIndex) {
-        score++;
-      }
-    }
-
-    final QuizSubmission submission = QuizSubmission(
+    final QuizSubmission submission = buildEvaluatedSubmission(
       submissionId: submissionId,
-      quizId: quiz.quizId,
-      sessionId: quiz.sessionId,
-      classId: quiz.classId,
-      teacherId: quiz.teacherId,
-      studentId: student.uid,
-      studentName: student.fullName,
-      studentAcademicId: student.academicId,
-      answers: selectedAnswers,
-      score: score,
-      totalQuestions: 5,
-      submittedAt: DateTime.now(),
+      quiz: quiz,
+      questions: questions,
+      student: student,
+      selectedAnswers: selectedAnswers,
+      questionAnswers: questionAnswers,
     );
     current.insert(0, submission);
     _submissionsBySession[quiz.sessionId] = current;

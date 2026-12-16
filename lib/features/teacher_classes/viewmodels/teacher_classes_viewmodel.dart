@@ -19,6 +19,7 @@ class TeacherClassesViewModel extends ChangeNotifier {
   String? _createErrorMessage;
   String? _loadedForTeacherId;
   StreamSubscription<List<ClassSummary>>? _classesSubscription;
+  Timer? _countdownTicker;
 
   List<ClassSummary> get classes => _classes;
   bool get isLoading => _isLoading;
@@ -45,6 +46,7 @@ class TeacherClassesViewModel extends ChangeNotifier {
     try {
       _classes = await _repository.fetchTeacherClasses(teacherId);
       _isLoading = false;
+      _syncCountdownTicker();
       notifyListeners();
 
       _classesSubscription = _repository
@@ -54,6 +56,7 @@ class TeacherClassesViewModel extends ChangeNotifier {
               _classes = updated;
               _errorMessage = null;
               _isLoading = false;
+              _syncCountdownTicker();
               notifyListeners();
             },
             onError: (_) {
@@ -89,6 +92,7 @@ class TeacherClassesViewModel extends ChangeNotifier {
       if (!_classes.any((ClassSummary item) => item.id == created.id)) {
         _classes = <ClassSummary>[created, ..._classes];
       }
+      _syncCountdownTicker();
       _loadedForTeacherId = teacher.uid;
       return created;
     } catch (_) {
@@ -100,7 +104,32 @@ class TeacherClassesViewModel extends ChangeNotifier {
     }
   }
 
+  void _syncCountdownTicker() {
+    final bool hasLiveCountdown = _classes.any(
+      (ClassSummary item) =>
+          item.isSessionCurrentlyActive && item.activeSessionExpiry != null,
+    );
+    if (!hasLiveCountdown) {
+      _countdownTicker?.cancel();
+      _countdownTicker = null;
+      return;
+    }
+    _countdownTicker ??= Timer.periodic(const Duration(seconds: 1), (_) {
+      notifyListeners();
+      final bool stillActive = _classes.any(
+        (ClassSummary item) =>
+            item.isSessionCurrentlyActive && item.activeSessionExpiry != null,
+      );
+      if (!stillActive) {
+        _countdownTicker?.cancel();
+        _countdownTicker = null;
+      }
+    });
+  }
+
   void clear() {
+    _countdownTicker?.cancel();
+    _countdownTicker = null;
     unawaited(_classesSubscription?.cancel());
     _classesSubscription = null;
     _classes = const <ClassSummary>[];
@@ -112,6 +141,8 @@ class TeacherClassesViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _countdownTicker?.cancel();
+    _countdownTicker = null;
     unawaited(_classesSubscription?.cancel());
     super.dispose();
   }

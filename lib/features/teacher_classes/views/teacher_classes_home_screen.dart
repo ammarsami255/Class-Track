@@ -239,7 +239,7 @@ class _ClassSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool hasActiveSession = classSummary.hasActiveSession;
+    final bool hasActiveSession = classSummary.isSessionCurrentlyActive;
     final String? remainingTime = classSummary.formattedRemainingTime;
 
     return Material(

@@ -44,11 +44,26 @@ class ClassSummary {
 
   String get enrolledCountLabel => '$enrolledCount students';
 
+  /// Returns `true` while an active session has time remaining relative to now.
+  bool get isSessionCurrentlyActive {
+    if (!hasActiveSession) return false;
+    if (activeSessionRemaining != null) {
+      return activeSessionRemaining! > Duration.zero;
+    }
+    if (activeSessionExpiry != null) {
+      return activeSessionExpiry!.isAfter(DateTime.now());
+    }
+    return true;
+  }
+
   /// Formats active remaining time as `MM:SS` with zero padding (e.g. `01:18`).
   String? get formattedRemainingTime {
+    if (!isSessionCurrentlyActive) return null;
     final Duration? remaining = _resolvedRemaining();
-    if (!hasActiveSession || remaining == null) return null;
-    final int totalSeconds = remaining.inSeconds < 0 ? 0 : remaining.inSeconds;
+    if (remaining == null) return null;
+    final int totalSeconds = remaining.inMilliseconds <= 0
+        ? 0
+        : (remaining.inMilliseconds + 999) ~/ 1000;
     final int minutes = totalSeconds ~/ 60;
     final int seconds = totalSeconds % 60;
     return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';

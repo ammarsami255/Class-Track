@@ -55,6 +55,13 @@ class FirestoreAttendanceRepository implements AttendanceRepository {
       'activeSessionExpiry': Timestamp.fromDate(expiry),
     });
 
+    if (quizId != null && quizId.isNotEmpty) {
+      batch.update(
+        _firestore.collection(FirestoreCollections.quizzes).doc(quizId),
+        <String, dynamic>{'sessionId': sessionRef.id},
+      );
+    }
+
     await batch.commit();
 
     return AttendanceSession(

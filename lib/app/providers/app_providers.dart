@@ -4,10 +4,12 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 
 import '../../core/services/device_permissions_service.dart';
+import '../../core/services/location_service.dart';
 import '../../core/services/mock_classtrack_store.dart';
 import '../../features/attendance/repositories/attendance_repository.dart';
 import '../../features/attendance/repositories/firestore_attendance_repository.dart';
 import '../../features/attendance/repositories/mock_attendance_repository.dart';
+import '../../features/attendance/viewmodels/start_session_viewmodel.dart';
 import '../../features/authentication/repositories/auth_repository.dart';
 import '../../features/authentication/repositories/firebase_auth_repository.dart';
 import '../../features/authentication/repositories/mock_auth_repository.dart';
@@ -26,6 +28,8 @@ import '../../features/profile_identity/viewmodels/profile_viewmodel.dart';
 import '../../features/quiz/repositories/firestore_quiz_repository.dart';
 import '../../features/quiz/repositories/mock_quiz_repository.dart';
 import '../../features/quiz/repositories/quiz_repository.dart';
+import '../../features/quiz/viewmodels/location_quiz_viewmodel.dart';
+import '../../features/quiz/viewmodels/quiz_editor_viewmodel.dart';
 import '../../features/teacher_classes/repositories/class_repository.dart';
 import '../../features/teacher_classes/repositories/firestore_class_repository.dart';
 import '../../features/teacher_classes/repositories/mock_class_repository.dart';
@@ -36,6 +40,7 @@ abstract final class AppProviders {
   /// Production provider graph backed by Firebase Authentication and Cloud Firestore.
   static List<SingleChildWidget> create({
     DevicePermissionsService? permissionsService,
+    LocationService? locationService,
     AuthRepository? authRepository,
     UserRepository? userRepository,
     ProfileRepository? profileRepository,
@@ -49,6 +54,8 @@ abstract final class AppProviders {
 
     final DevicePermissionsService resolvedPermissions =
         permissionsService ?? MockDevicePermissionsService();
+    final LocationService resolvedLocation =
+        locationService ?? GeolocatorLocationService();
     final UserRepository resolvedUserRepo =
         userRepository ?? FirestoreUserRepository(firestore);
     final AuthRepository resolvedAuthRepo =
@@ -70,6 +77,7 @@ abstract final class AppProviders {
         quizRepository ?? FirestoreQuizRepository(firestore);
 
     return _buildProviders(
+      locationService: resolvedLocation,
       authRepository: resolvedAuthRepo,
       userRepository: resolvedUserRepo,
       profileRepository: resolvedProfileRepo,
@@ -84,6 +92,7 @@ abstract final class AppProviders {
   static List<SingleChildWidget> createForTesting({
     MockClassTrackStore? store,
     DevicePermissionsService? permissionsService,
+    LocationService? locationService,
     AuthRepository? authRepository,
     UserRepository? userRepository,
     ProfileRepository? profileRepository,
@@ -96,6 +105,8 @@ abstract final class AppProviders {
     final MockClassTrackStore resolvedStore = store ?? MockClassTrackStore();
     final DevicePermissionsService resolvedPermissions =
         permissionsService ?? MockDevicePermissionsService();
+    final LocationService resolvedLocation =
+        locationService ?? MockLocationService();
     final UserRepository resolvedUserRepo =
         userRepository ?? MockUserRepository(resolvedStore);
     final AuthRepository resolvedAuthRepo =
@@ -123,6 +134,7 @@ abstract final class AppProviders {
         quizRepository ?? MockQuizRepository();
 
     return _buildProviders(
+      locationService: resolvedLocation,
       authRepository: resolvedAuthRepo,
       userRepository: resolvedUserRepo,
       profileRepository: resolvedProfileRepo,
@@ -134,6 +146,7 @@ abstract final class AppProviders {
   }
 
   static List<SingleChildWidget> _buildProviders({
+    required LocationService locationService,
     required AuthRepository authRepository,
     required UserRepository userRepository,
     required ProfileRepository profileRepository,
@@ -143,6 +156,7 @@ abstract final class AppProviders {
     required QuizRepository quizRepository,
   }) {
     return <SingleChildWidget>[
+      Provider<LocationService>.value(value: locationService),
       Provider<AuthRepository>.value(value: authRepository),
       Provider<UserRepository>.value(value: userRepository),
       Provider<ProfileRepository>.value(value: profileRepository),
@@ -162,6 +176,20 @@ abstract final class AppProviders {
       ChangeNotifierProvider<ClassDetailsViewModel>(
         create: (_) =>
             ClassDetailsViewModel(classRepository, enrollmentRepository),
+      ),
+      ChangeNotifierProvider<StartSessionViewModel>(
+        create: (_) =>
+            StartSessionViewModel(attendanceRepository, locationService),
+      ),
+      ChangeNotifierProvider<QuizEditorViewModel>(
+        create: (_) => QuizEditorViewModel(quizRepository),
+      ),
+      ChangeNotifierProvider<LocationQuizViewModel>(
+        create: (_) => LocationQuizViewModel(
+          quizRepository,
+          attendanceRepository,
+          locationService,
+        ),
       ),
     ];
   }

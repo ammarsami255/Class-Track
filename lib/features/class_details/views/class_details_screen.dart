@@ -3,12 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../app/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_grouped_card.dart';
 import '../../../core/widgets/state_feedback_views.dart';
+import '../../attendance/viewmodels/start_session_viewmodel.dart';
+import '../../authentication/viewmodels/authentication_viewmodel.dart';
 import '../models/class_detail.dart';
 import '../models/enrolled_student.dart';
 import '../viewmodels/class_details_viewmodel.dart';
@@ -67,43 +70,13 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       );
   }
 
-  void _showLaunchSessionInfo(ClassDetail detail) {
-    showDialog<void>(
-      context: context,
-      barrierColor: AppColors.background.withValues(alpha: 0.8),
-      builder: (BuildContext dialogContext) {
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.lg,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                const Text(
-                  'Attendance Session Module',
-                  style: AppTypography.headlineMd,
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Text(
-                  'Starting a live attendance session for ${detail.summary.displayTitle} belongs to Feature 05 (Start Attendance Session), outside the current 4-feature migration scope.',
-                  style: AppTypography.bodyMd.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppPrimaryButton(
-                  label: 'Understood',
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+  void _openStartSession(ClassDetail detail) {
+    Navigator.of(context).pushNamed(
+      AppRoutes.startSession,
+      arguments: StartSessionArgs(
+        classSummary: detail.summary,
+        teacher: context.read<AuthenticationViewModel>().currentUser,
+      ),
     );
   }
 
@@ -118,7 +91,7 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       bottomNavigationBar: detail == null
           ? null
           : _StickyLaunchSessionFooter(
-              onLaunchPressed: () => _showLaunchSessionInfo(detail),
+              onLaunchPressed: () => _openStartSession(detail),
             ),
       body: SafeArea(
         bottom: detail == null,

@@ -56,9 +56,9 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 | 01 | `01_authentication/code.html` | Teacher & Student | `FR1`, `FR9`, `P5`, `P8` | `lib/features/authentication/` (`AuthenticationScreen`) | **Implemented** (`AnimatedContainer` tabs & role selector) |
 | 02 | `02_profile_identity/code.html` | Teacher & Student | `FR1`, `NFR3`, Report Student Name/ID visibility (`p. 2`) | `lib/features/profile_identity/` (`ProfileIdentityScreen`) | **Implemented UI** (`MockDevicePermissionsService` used instead of live OS status) |
 | 03 | `03_teacher_classes_home/code.html` | Teacher | `FR2`, `NFR4` | `lib/features/teacher_classes/` (`TeacherClassesHomeScreen`, `CreateClassDialog`) | **Implemented** |
-| 04 | `04_class_details/code.html` | Teacher | `FR2`, `FR3` (Launch entry) | `lib/features/class_details/` (`ClassDetailsScreen`, `ProjectorQrDialog`) | **Implemented UI** (`Launch Session` CTA needs wiring to `05`) |
-| 05 | `05_start_attendance_session/code.html` | Teacher | `FR3`, `FR6` | `lib/features/attendance/` (needs Start Session VM & View) | **Not implemented UI** (Models & `AttendanceRepository` exist) |
-| 06 | `06_quiz_editor/code.html` | Teacher | `FR5`, `P6` (if Cloud AI chosen) | `lib/features/quiz/` (needs Quiz Editor VM & View) | **Not implemented UI** (Models & `QuizRepository` exist) |
+| 04 | `04_class_details/code.html` | Teacher | `FR2`, `FR3` (Launch entry) | `lib/features/class_details/` (`ClassDetailsScreen`, `ProjectorQrDialog`) | **Implemented** (`Launch Session` CTA wired to `05`) |
+| 05 | `05_start_attendance_session/code.html` | Teacher | `FR3`, `FR6`, `P5` (`AnimatedSwitcher` + `AnimatedContainer`) | `lib/features/attendance/` (`StartSessionScreen`, `StartSessionViewModel`, `LocationService`) | **Implemented** (Confirmation dialog shown on start until `07` is built) |
+| 06 | `06_quiz_editor/code.html` | Teacher | `FR5`, `P6` (if Cloud AI chosen) | `lib/features/quiz/` (`QuizEditorScreen`, `QuizEditorViewModel`, `QuizDraft`) | **Implemented** (`Q1`–`Q5` stepper & `5/5` save complete) |
 | 07 | `07_live_attendance_dashboard/code.html` | Teacher | `FR7`, `FR8`, `NFR4` | `lib/features/attendance/` (needs Live Dashboard VM & View) | **Not implemented UI** (Firestore stream methods exist in repos) |
 | 08 | `08_student_classes_home/code.html` | Student | `FR2`, `FR4`, `FR5` | `lib/features/student_classes/` (NEW module needed) | **Not implemented** |
 | 09 | `09_qr_code_scanner/code.html` | Student | `FR2`, `P6` (ML Kit QR), `NFR3` | `lib/features/qr_scanner/` (NEW module needed) | **Not implemented** |
@@ -100,13 +100,13 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 - **Edge Dependency:** Must handle GPS disabled or permission denied via `13_error_edge_cases` states before starting session.
 
 ### `06_quiz_editor` (`06_quiz_editor/code.html`)
-- **Purpose & Role:** Teacher builds/edits the mandatory **5-question MCQ quiz** for Mode 2.
+- **Purpose & Role:** Teacher builds/edits dynamic Mode 2 quizzes (defaulting to 3 questions cleanly, expandable `1..50`) with independent per-question types and settings.
 - **UI Elements & Interactions:**
-  - Back to `Session Setup` (`05`), completion counter badge (`5/5 complete`).
-  - Horizontal Q1–Q5 stepper pills with green completion dot indicators.
-  - Multi-line Question prompt field + Options `A`, `B`, `C`, `D` inputs where tapping option letter marks `correctOptionIndex`.
-  - Sticky `Save Quiz` CTA (`QuizRepository.createQuizWithQuestions()` enforces `questions.length == 5`).
-- **Design Inconsistency / Decision Needed:** `06_quiz_editor/code.html` contains **no Cloud AI generation button**. If `P6` uses ML Kit QR scanning (`09`), `06` stays unmodified; if Cloud AI quiz generation is also added, extending `06` with a subtle button must preserve exact NCTU card/button styling and avoid direct API keys in client code.
+  - Back to `Session Setup` (`05`), `Preview` chip (launches live student preview via `AppRoutes.locationQuiz` -> `AppRoutes.quizResult`), `Settings` chip (`QuizSettingsSheet` configuring title, description, question count, auto-summed total marks, custom duration, passing %, and randomization), and completion counter badge (`X/Y complete`).
+  - Horizontal `Q1..QN` stepper pills with green completion dot indicators + `Add` pill, plus per-question management bar (reorder left/right, duplicate, delete).
+  - 6-type selector (`MCQ` w/ `2..10` dynamic options + single/multi-correct toggle, `True / False`, `Short Answer`, `Essay`, `Fill in Blanks` w/ `___` blank detection, `Matching` pairs), per-question marks (`points`), optional title, attachment URL, and explanation/feedback.
+  - Sticky `Save Quiz` CTA (`QuizRepository.createQuizWithQuestions()`).
+- **Design Inconsistency / Decision Needed:** `06_quiz_editor/code.html` contains **no Cloud AI generation button**. If `P6` uses ML Kit QR scanning (`09`), `06` stays unmodified in AI scope; if Cloud AI quiz generation is also added, extending `06` with a subtle button must preserve exact NCTU card/button styling and avoid direct API keys in client code.
 
 ### `07_live_attendance_dashboard` (`07_live_attendance_dashboard/code.html`)
 - **Purpose & Role:** Real-time teacher monitor during & after session (`AttendanceRepository.watchSessionAttendanceRecords`, `QuizRepository.watchSessionQuizSubmissions`).
@@ -148,19 +148,19 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
     5. `recorded`: `ALREADY RECORDED` locked state preventing duplicate submission (`FR6`).
 
 ### `11_mode_2_location_quiz` (`11_mode_2_location_quiz/code.html`)
-- **Purpose & Role:** Student completes Mode 2 location-restricted 5-MCQ quiz within 120 seconds.
+- **Purpose & Role:** Adaptive Student quiz runner (`LocationQuizScreen` & `LocationQuizViewModel`) for Mode 2 location-restricted quizzes within the configured session duration (also powers Quiz Editor `Preview`).
 - **UI Elements & Interactions:**
-  - Sticky header: `CS402 · Location Quiz`, live countdown (`01:24`), distance status pill (`18m / 25m · Inside area`), progress counter (`0 of 5 answered`).
-  - Vertical scrollable list of 5 MCQ cards (`1.`–`5.`, options `A.`–`D.`).
-  - Sticky footer `Submit Quiz & Attendance` primary CTA, **disabled until all `5 of 5` questions are answered**, verifying eligibility/expiry and navigating to `12_quiz_result`.
-- **Dependencies:** Must block/reject submission if outside allowed radius, session expires, already submitted, or GPS fails.
+  - Sticky elevated header: `$courseCode · $quizTitle`, live countdown (`MM:SS`), distance status pill (`18m / 25m · Inside area` or `Preview Mode · Scoring active`), dynamic progress counter (`$answered of $total answered`).
+  - Adaptive scrollable question cards rendering MCQ (single-radio or multi-select checkboxes, optional option randomization), True/False cards, Short Answer field, multi-line Essay area, Fill-in-the-Blanks inputs, and Matching pair dropdowns, plus optional image attachment preview.
+  - Sticky footer CTA (`Submit Quiz & Attendance` or `Submit Preview`), **disabled until all questions are answered and session is unexpired**, validating GPS location/expiry on live submit and transitioning to `12_quiz_result`.
+- **Dependencies:** Student home (`08_student_classes_home`) is still pending to trigger live Mode 2 attempts directly from enrolled classes.
 
 ### `12_quiz_result` (`12_quiz_result/code.html`)
-- **Purpose & Role:** Displays immediate Mode 2 quiz score & attendance verification outcome.
+- **Purpose & Role:** Displays immediate Mode 2 dynamic score, mark breakdown, manual essay review status, and attendance verification outcome (`QuizResultScreen`).
 - **UI Elements & Interactions:**
-  - `Quiz Result` header, large tabular score (`4 / 5`, `80%`), status badge (`PRESENT · VERIFIED`), metadata rows (`Distance: 18m away`, `Submitted: 14:02:41`).
-  - 5-item question review list (`check_circle` / `cancel` visual breakdown comparing selected vs correct options).
-  - `Return to Classes` button returning cleanly to `08_student_classes_home`.
+  - `Quiz Result` header, large tabular score (`X / Y pts`, percentage%), status badge (`PRESENT · VERIFIED`, `PRESENT · PENDING REVIEW`, `RECORDED · BELOW PASS`, or `PREVIEW`), metadata rows (`Location`, `Submitted` `HH:mm:ss`).
+  - Question-by-question review cards (`check_circle` / `cancel` / `hourglass_top` for essays) comparing student answer vs expected answer plus optional instructor explanation feedback.
+  - Return footer CTA (`Back to Quiz Editor` in preview mode, `Return to Classes` in live mode).
 
 ### `13_error_edge_cases` (`13_error_edge_cases/code.html`)
 - **Purpose & Role:** Standardized native mobile recovery states across all 6 failure scenarios (`NFR3`, `FR4`, `FR6`, `Task No.02 Q10`).
