@@ -109,13 +109,12 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 - **Design Inconsistency / Decision Needed:** `06_quiz_editor/code.html` contains **no Cloud AI generation button**. If `P6` uses ML Kit QR scanning (`09`), `06` stays unmodified in AI scope; if Cloud AI quiz generation is also added, extending `06` with a subtle button must preserve exact NCTU card/button styling and avoid direct API keys in client code.
 
 ### `07_live_attendance_dashboard` (`07_live_attendance_dashboard/code.html`)
-- **Purpose & Role:** Real-time teacher monitor during & after session (`AttendanceRepository.watchSessionAttendanceRecords`, `QuizRepository.watchSessionQuizSubmissions`).
+- **Purpose & Role:** Real-time teacher monitor during & after session (`LiveAttendanceDashboardScreen` & `LiveDashboardViewModel` observing `watchSession`, `watchSessionAttendanceRecords`, `watchClassEnrollments`, and `watchSessionQuizSubmissions`).
 - **UI Elements & Interactions:**
-  - Sticky elevated header: course badge (`CS402`), `SESSION ACTIVE`, `MODE 2 · 25m radius`, `01:18` tabular countdown (`AppTypography.timerLg`), live summary counters (`PRESENT 24 / REJECTED 3 / ABSENT 7`).
+  - Sticky elevated header (`AppColors.surfaceElevated`): course back link (`< CS402`), teacher identity (`Dr. Karim El-Sayed · FAC-1042`), `SESSION ACTIVE`/`SESSION CLOSED`/`SESSION EXPIRED`, `MODE 1|2 · Xm radius`, 32px tabular countdown (`MM:SS`), inline `End Session` control while active, and live summary counters (`PRESENT / REJECTED / ABSENT`, where `ABSENT` is computed dynamically from enrolled roster minus checked-in students).
   - Segmented tabs: `Attendance` and `Quiz Results`.
-  - `Attendance` list: student rows styled with `PRESENT`, `REJECTED Outside 25m`, `ABSENT`.
-  - `Quiz Results` panel: class average (`4.1 / 5 · 82%`), horizontal score distribution bars (`5/5`, `4/5`, `3/5`, `<=2/5`), and per-student score rows.
-- **Design vs Requirement Question:** Stitch shows `Quiz Results` inside the `SESSION ACTIVE` view; verify against assignment `FR8` rules whether live scores appear incrementally or require explicit confirmation.
+  - `Attendance` list: student rows styled with `PRESENT`, `REJECTED` (`Outside Xm`), and `ABSENT`.
+  - `Quiz Results` panel: honors `FR8` by locking full score breakdown until session closes/expires (with `End Session & View Results` CTA and live submission count), then displaying Class Average card, 4-row Score Distribution (`5/5`, `4/5`, `3/5`, `<=2/5` for 5-pt quizzes or percentage tiers for dynamic-mark quizzes), pending manual essay note if applicable, and per-student scores.
 
 ### `08_student_classes_home` (`08_student_classes_home/code.html`)
 - **Purpose & Role:** Main workspace `Classes` tab for Students.

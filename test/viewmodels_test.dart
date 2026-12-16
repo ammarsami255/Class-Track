@@ -5,6 +5,7 @@ import 'package:classtrack/features/attendance/models/attendance_record.dart';
 import 'package:classtrack/features/attendance/models/attendance_session.dart';
 import 'package:classtrack/features/attendance/models/geo_point_data.dart';
 import 'package:classtrack/features/attendance/repositories/mock_attendance_repository.dart';
+import 'package:classtrack/features/attendance/viewmodels/live_dashboard_viewmodel.dart';
 import 'package:classtrack/features/attendance/viewmodels/start_session_viewmodel.dart';
 import 'package:classtrack/features/authentication/models/auth_user.dart';
 import 'package:classtrack/features/authentication/repositories/mock_auth_repository.dart';
@@ -1055,6 +1056,172 @@ void main() {
       vm.selectOption(mixedQuestions[1], 0);
       expect(await vm.submitQuiz(), isNull);
       expect(vm.errorMessage, contains('Outside allowed area'));
+      vm.dispose();
+    });
+  });
+
+  group('LiveDashboardViewModel', () {
+    const AuthUser teacher = AuthUser(
+      uid: 'teacher_fac_1042',
+      fullName: 'Dr. Karim El-Sayed',
+      role: UserRole.teacher,
+      academicId: 'FAC-1042',
+      email: 'karim.elsayed@nctu.edu.eg',
+    );
+    const AuthUser studentTariq = AuthUser(
+      uid: 'student_20231408',
+      fullName: 'Tariq Mansour',
+      role: UserRole.student,
+      academicId: '20231408',
+      email: 'tariq.mansour@nctu.edu.eg',
+    );
+    const AuthUser studentNourhan = AuthUser(
+      uid: 'student_20231192',
+      fullName: 'Nourhan Adel',
+      role: UserRole.student,
+      academicId: '20231192',
+      email: 'nourhan.adel@nctu.edu.eg',
+    );
+    const ClassSummary sampleClass = ClassSummary(
+      id: 'class_cs402',
+      courseCode: 'CS402',
+      courseName: 'Mobile Programming II',
+      section: 'Section A',
+      joinCode: 'CT-8492',
+      enrolledCount: 4,
+      hasActiveSession: true,
+      teacherId: 'teacher_fac_1042',
+      teacherName: 'Dr. Karim El-Sayed',
+      teacherAcademicId: 'FAC-1042',
+    );
+
+    test('streams live PRESENT/REJECTED/ABSENT counts, quiz results, and enforces FR8 unlock on close', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockEnrollmentRepository enrollmentRepo = MockEnrollmentRepository(
+        store,
+        simulatedLatency: Duration.zero,
+      );
+      final MockAttendanceRepository attendanceRepo = MockAttendanceRepository();
+      final MockQuizRepository quizRepo = MockQuizRepository();
+
+      final List<QuizQuestion> questions = List<QuizQuestion>.generate(
+        5,
+        (int i) => QuizQuestion(
+          questionId: 'q_$i',
+          order: i,
+          prompt: 'Q${i + 1}',
+          options: const <String>['A', 'B', 'C', 'D'],
+          correctOptionIndex: 1,
+        ),
+      );
+      final Quiz savedQuiz = await quizRepo.createQuizWithQuestions(
+        quiz: const Quiz(
+          quizId: 'quiz_dash',
+          sessionId: '',
+          classId: 'class_cs402',
+          teacherId: 'teacher_fac_1042',
+          title: 'Dash Quiz',
+          questionCount: 5,
+        ),
+        questions: questions,
+      );
+
+      final AttendanceSession session = await attendanceRepo.startSession(
+        classId: 'class_cs402',
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationRestrictedQuiz,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 25.0,
+        duration: const Duration(seconds: 120),
+        quizId: savedQuiz.quizId,
+      );
+
+      final LiveDashboardViewModel vm = LiveDashboardViewModel(
+        attendanceRepo,
+        enrollmentRepo,
+        quizRepo,
+      );
+      await vm.initialize(
+        LiveDashboardArgs(
+          classSummary: sampleClass,
+          session: session,
+          teacher: teacher,
+        ),
+      );
+
+      // Initially 0 check-ins, all 4 enrolled students absent
+      expect(vm.isSessionActive, isTrue);
+      expect(vm.canViewQuizResults, isFalse);
+      expect(vm.presentCount, 0);
+      expect(vm.rejectedCount, 0);
+      expect(vm.absentCount, 4);
+
+      // Student 1 inside radius + scores 4/5
+      final Quiz quizWithSession = savedQuiz.copyWith(sessionId: session.sessionId);
+      await quizRepo.submitQuizAnswers(
+        quiz: quizWithSession,
+        questions: questions,
+        student: studentTariq,
+        selectedAnswers: const <int>[1, 1, 1, 1, 0],
+      );
+      await attendanceRepo.submitAttendanceRecord(
+        session: session,
+        student: studentTariq,
+        studentLocation: const GeoPointData(
+          latitude: 30.02852,
+          longitude: 31.49121,
+        ),
+        quizScore: 4,
+        quizTotal: 5,
+      );
+
+      // Student 2 outside radius -> REJECTED
+      await attendanceRepo.submitAttendanceRecord(
+        session: session,
+        student: studentNourhan,
+        studentLocation: const GeoPointData(
+          latitude: 30.0350,
+          longitude: 31.4912,
+        ),
+      );
+
+      await Future<void>.delayed(Duration.zero);
+      expect(vm.presentCount, 1);
+      expect(vm.rejectedCount, 1);
+      expect(vm.absentCount, 2);
+      expect(vm.canViewQuizResults, isFalse);
+
+      // Teacher closes session -> FR8 unlocks Quiz Results & distribution
+      await vm.closeSession();
+      expect(vm.isSessionActive, isFalse);
+      expect(vm.sessionStatusLabel, 'SESSION CLOSED');
+      expect(vm.canViewQuizResults, isTrue);
+      expect(vm.submissions.length, 1);
+      expect(vm.averageQuizMarks, 4.0);
+      expect(vm.averageQuizPercent, 80.0);
+      expect(vm.scoreDistribution[1].label, '4/5');
+      expect(vm.scoreDistribution[1].count, 1);
+      vm.dispose();
+    });
+
+    test('surfaces clean error when session cannot be found', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final LiveDashboardViewModel vm = LiveDashboardViewModel(
+        MockAttendanceRepository(),
+        MockEnrollmentRepository(store, simulatedLatency: Duration.zero),
+        MockQuizRepository(),
+      );
+      await vm.initialize(
+        const LiveDashboardArgs(
+          classSummary: sampleClass,
+          sessionId: 'missing_session',
+        ),
+      );
+      expect(vm.errorMessage, isNotNull);
+      expect(vm.session, isNull);
       vm.dispose();
     });
   });

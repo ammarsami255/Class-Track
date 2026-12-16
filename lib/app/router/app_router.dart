@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/widgets/app_bottom_nav_bar.dart';
+import '../../features/attendance/viewmodels/live_dashboard_viewmodel.dart';
 import '../../features/attendance/viewmodels/start_session_viewmodel.dart';
+import '../../features/attendance/views/live_attendance_dashboard_screen.dart';
 import '../../features/attendance/views/start_session_screen.dart';
 import '../../features/authentication/models/auth_user.dart';
 import '../../features/authentication/viewmodels/authentication_viewmodel.dart';
@@ -25,6 +27,7 @@ abstract final class AppRoutes {
   static const String teacherWorkspace = '/teacher';
   static const String classDetails = '/class-details';
   static const String startSession = '/start-session';
+  static const String liveDashboard = '/live-dashboard';
   static const String quizEditor = '/quiz-editor';
   static const String locationQuiz = '/location-quiz';
   static const String quizResult = '/quiz-result';
@@ -107,6 +110,19 @@ abstract final class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => StartSessionScreen(args: rawArgs),
+        );
+
+      case AppRoutes.liveDashboard:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! LiveDashboardArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => LiveAttendanceDashboardScreen(args: rawArgs),
         );
 
       case AppRoutes.quizEditor:

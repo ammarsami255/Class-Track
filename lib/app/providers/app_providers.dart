@@ -9,6 +9,7 @@ import '../../core/services/mock_classtrack_store.dart';
 import '../../features/attendance/repositories/attendance_repository.dart';
 import '../../features/attendance/repositories/firestore_attendance_repository.dart';
 import '../../features/attendance/repositories/mock_attendance_repository.dart';
+import '../../features/attendance/viewmodels/live_dashboard_viewmodel.dart';
 import '../../features/attendance/viewmodels/start_session_viewmodel.dart';
 import '../../features/authentication/repositories/auth_repository.dart';
 import '../../features/authentication/repositories/firebase_auth_repository.dart';
@@ -180,6 +181,13 @@ abstract final class AppProviders {
       ChangeNotifierProvider<StartSessionViewModel>(
         create: (_) =>
             StartSessionViewModel(attendanceRepository, locationService),
+      ),
+      ChangeNotifierProvider<LiveDashboardViewModel>(
+        create: (_) => LiveDashboardViewModel(
+          attendanceRepository,
+          enrollmentRepository,
+          quizRepository,
+        ),
       ),
       ChangeNotifierProvider<QuizEditorViewModel>(
         create: (_) => QuizEditorViewModel(quizRepository),

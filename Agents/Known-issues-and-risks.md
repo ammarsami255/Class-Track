@@ -8,13 +8,13 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ## 1. Active Issues, Missing Features & Risks
 
-### `ISSUE-01` — Features `07`, `08`, `09`, `10`, & `13` Presentation Layer & Student Workspace Missing
+### `ISSUE-01` — Features `08`, `09`, `10`, & `13` Presentation Layer & Student Workspace Missing
 - **Severity:** Critical
-- **Description:** Stitch features `07`–`10` and full-screen `13` still have no ViewModels or UI screens in `lib/features/`, and `AppRouter` currently routes signed-in students directly to `AppRoutes.profile` (`lib/app/router/app_router.dart`). (`05`, dynamic `06`, dynamic `11`, and dynamic `12` are now implemented, with Screen 5 showing a confirmation dialog until Screen `07` is built, and Screen `11`/`12` accessible via `AppRoutes.locationQuiz`/`AppRoutes.quizResult` & Quiz Editor `Preview` until `08` launches them for students.)
-- **Impact:** Live attendance monitoring (`07`), student class enrollment/joining (`08`, `09`), Mode 1 GPS check-in (`10`), and full edge-case recovery (`13`) cannot be completed end-to-end from a student session yet.
-- **Evidence:** `lib/app/router/app_router.dart`, absence of Views/ViewModels for `07`, `08`, `09`, `10`, and `13`.
-- **Suggested Solution:** Follow the dependency-aware implementation order in [`Tasks-and-progress.md`](./Tasks-and-progress.md) (`DASH-01` + `STUD-01`/`SCAN-01`/`PUNCH-01`/`ERR-01`).
-- **Current Status:** Open (Remaining `07`–`10` & `13` `NOT STARTED`).
+- **Description:** Stitch features `08`–`10` and full-screen `13` still have no ViewModels or UI screens in `lib/features/`, and `AppRouter` currently routes signed-in students directly to `AppRoutes.profile` (`lib/app/router/app_router.dart`). (`05`, dynamic `06`, `07`, dynamic `11`, and dynamic `12` are now implemented, with Screen `05` navigating directly to `07_live_attendance_dashboard` and Screen `11`/`12` accessible via `AppRoutes.locationQuiz`/`AppRoutes.quizResult` & Quiz Editor `Preview` until `08` launches them for students.)
+- **Impact:** Student class enrollment/joining (`08`, `09`), Mode 1 GPS check-in (`10`), and full edge-case recovery (`13`) cannot be completed end-to-end from a student session yet.
+- **Evidence:** `lib/app/router/app_router.dart`, absence of Views/ViewModels for `08`, `09`, `10`, and `13`.
+- **Suggested Solution:** Follow the dependency-aware implementation order in [`Tasks-and-progress.md`](./Tasks-and-progress.md) (`STUD-01`/`SCAN-01`/`PUNCH-01`/`ERR-01`).
+- **Current Status:** Open (Remaining `08`–`10` & `13` `NOT STARTED`).
 
 ---
 
@@ -114,13 +114,13 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ---
 
-### `ISSUE-11` — Ambiguity: `07_live_attendance_dashboard` Quiz Results Tab vs `FR8`
-- **Severity:** Medium
-- **Description:** Assignment `FR8` (PDF p. 3) states `"Teacher dashboard shows the attendance list in real time (stream) and quiz results after the session closes"`, whereas Stitch `07_live_attendance_dashboard/code.html` displays both `Attendance` and `Quiz Results` tabs when the session status pill says `SESSION ACTIVE`.
-- **Impact:** Implementing `Quiz Results` open live vs gated until session closure directly impacts Stitch fidelity vs literal `FR8` interpretation.
-- **Evidence:** `Assign-pdf/Mobile Programming II Assignment 2 2026.pdf` (p. 3), `stitch_classtrack_mobile_app_ui_ux_design/07_live_attendance_dashboard/code.html`.
-- **Suggested Solution:** Request human confirmation (`DEC-01`): e.g. keep tab visible per Stitch while either displaying pending lock state until `status == closed` OR allowing live updates while highlighting `FR8` post-close summary.
-- **Current Status:** Open (`BLOCKED` on `DEC-01`).
+### `ISSUE-11` — Resolved Design Alignment: `07_live_attendance_dashboard` Quiz Results Tab vs `FR8`
+- **Severity:** Low *(Mitigated in `07`)*
+- **Description:** Assignment `FR8` (PDF p. 3) states `"Teacher dashboard shows the attendance list in real time (stream) and quiz results after the session closes"`, whereas Stitch `07_live_attendance_dashboard/code.html` displays both `Attendance` and `Quiz Results` tabs. `LiveAttendanceDashboardScreen` keeps both Stitch tabs visible while locking the full quiz score breakdown until the session closes/expires (with a 1-tap `End Session & View Results` action).
+- **Impact:** Preserves both `FR8` compliance and Stitch `07` visual structure.
+- **Evidence:** `lib/features/attendance/views/live_attendance_dashboard_screen.dart`, `lib/features/attendance/viewmodels/live_dashboard_viewmodel.dart`.
+- **Suggested Solution:** Adjust gating only if course instructor requests live score preview prior to session close.
+- **Current Status:** Mitigated / Implemented (`FR8` lock + Stitch tab structure).
 
 ---
 

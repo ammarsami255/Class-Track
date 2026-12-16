@@ -10,6 +10,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_grouped_card.dart';
 import '../../../core/widgets/state_feedback_views.dart';
+import '../../attendance/viewmodels/live_dashboard_viewmodel.dart';
 import '../../attendance/viewmodels/start_session_viewmodel.dart';
 import '../../authentication/viewmodels/authentication_viewmodel.dart';
 import '../models/class_detail.dart';
@@ -80,6 +81,17 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
     );
   }
 
+  void _openLiveDashboard(ClassDetail detail) {
+    Navigator.of(context).pushNamed(
+      AppRoutes.liveDashboard,
+      arguments: LiveDashboardArgs(
+        classSummary: detail.summary,
+        sessionId: detail.summary.activeSessionId,
+        teacher: context.read<AuthenticationViewModel>().currentUser,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final ClassDetailsViewModel viewModel =
@@ -133,6 +145,16 @@ class _ClassDetailsScreenState extends State<ClassDetailsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
+          if (detail.summary.isSessionCurrentlyActive &&
+              detail.summary.activeSessionId != null) ...<Widget>[
+            AppSecondaryButton(
+              label: 'Open Live Attendance Dashboard',
+              icon: Icons.sensors,
+              onPressed: () => _openLiveDashboard(detail),
+            ),
+            const SizedBox(height: AppSpacing.md),
+          ],
+
           // QR Code & Join Code Block
           Container(
             width: double.infinity,

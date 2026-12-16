@@ -312,15 +312,27 @@ void main() {
       await tester.tap(find.text('Session Setup'));
       await tester.pumpAndSettle();
 
-      // Launch Mode 2 session
+      // Launch Mode 2 session -> opens Screen 07 Live Attendance Dashboard
       await tester.tap(find.text('Start Session'));
       await tester.pumpAndSettle();
 
-      expect(find.text('SESSION ACTIVE · 02:00'), findsOneWidget);
-      expect(find.text('CS402 Session Started'), findsOneWidget);
-      expect(find.textContaining('50m allowed radius'), findsOneWidget);
+      expect(find.text('SESSION ACTIVE'), findsOneWidget);
+      expect(find.text('MODE 2 · 50m radius'), findsOneWidget);
+      expect(find.text('Attendance'), findsOneWidget);
+      expect(find.text('Quiz Results'), findsOneWidget);
 
-      await tester.tap(find.text('Back to Class Details'));
+      // FR8: Quiz Results locked while session is active; closing unlocks them
+      await tester.tap(find.text('Quiz Results'));
+      await tester.pumpAndSettle();
+      expect(find.text('RESULTS LOCKED UNTIL CLOSE'), findsOneWidget);
+
+      await tester.tap(find.text('End Session & View Results'));
+      await tester.pumpAndSettle();
+      expect(find.text('SESSION CLOSED'), findsOneWidget);
+      expect(find.text('Class Average'), findsOneWidget);
+      expect(find.text('Score Distribution'), findsOneWidget);
+
+      await tester.tap(find.text('CS402'));
       await tester.pumpAndSettle();
       expect(find.text('Join Code'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -531,7 +543,8 @@ void main() {
       await tester.tap(find.text('Start Session'));
       await tester.pumpAndSettle();
 
-      expect(find.text('SESSION ACTIVE · 02:00'), findsOneWidget);
+      expect(find.text('SESSION ACTIVE'), findsOneWidget);
+      expect(find.text('MODE 1 · 25m radius'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -8,11 +8,11 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_grouped_card.dart';
-import '../../../core/widgets/app_status_badge.dart';
 import '../../../core/widgets/state_feedback_views.dart';
 import '../../authentication/viewmodels/authentication_viewmodel.dart';
 import '../../quiz/models/quiz_draft.dart';
 import '../models/attendance_session.dart';
+import '../viewmodels/live_dashboard_viewmodel.dart';
 import '../viewmodels/start_session_viewmodel.dart';
 
 /// Feature 05 — Start Attendance Session matching `05_start_attendance_session/code.html`.
@@ -68,71 +68,13 @@ class _StartSessionScreenState extends State<StartSessionScreen> {
       return;
     }
 
-    await _showSessionStartedDialog(session);
-  }
-
-  Future<void> _showSessionStartedDialog(AttendanceSession session) async {
-    final String modeLabel = session.mode == AttendanceSessionMode.locationPunchIn
-        ? 'Mode 1 · Location Punch-In'
-        : 'Mode 2 · Location Quiz';
-    final int durationSeconds = session.expiryTime
-        .difference(session.startTime)
-        .inSeconds;
-    final String mins = (durationSeconds ~/ 60).toString().padLeft(2, '0');
-    final String secs = (durationSeconds % 60).toString().padLeft(2, '0');
-
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      barrierColor: AppColors.background.withValues(alpha: 0.85),
-      builder: (BuildContext dialogContext) {
-        return Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.md,
-            vertical: AppSpacing.lg,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: <Widget>[
-                    AppStatusBadge(
-                      label: 'SESSION ACTIVE · $mins:$secs',
-                      tone: AppStatusTone.success,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.md),
-                Text(
-                  '${widget.args.classSummary.courseCode} Session Started',
-                  style: AppTypography.headlineMd,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Text(
-                  '$modeLabel · ${session.allowedRadius.round()}m allowed radius · $durationSeconds seconds window.',
-                  style: AppTypography.bodyMd.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                AppPrimaryButton(
-                  label: 'Back to Class Details',
-                  onPressed: () {
-                    Navigator.of(dialogContext).pop();
-                    if (mounted) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+    await Navigator.of(context).pushReplacementNamed(
+      AppRoutes.liveDashboard,
+      arguments: LiveDashboardArgs(
+        classSummary: widget.args.classSummary,
+        session: session,
+        teacher: authTeacher,
+      ),
     );
   }
 
