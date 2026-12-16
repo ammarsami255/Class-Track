@@ -1,0 +1,235 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Student Classes Home</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Compact Identity & Page Header -->
+    <header class="px-page-x pt-lg pb-md flex flex-col gap-sm border-b border-outline-variant">
+      <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Tariq Mansour · Student · 20231408</p>
+      <div class="flex items-center justify-between gap-md">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-background">Enrolled Classes</h1>
+        <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" onclick="document.getElementById(&#39;join-sheet&#39;).showModal()" class="inline-flex items-center justify-center gap-xs min-h-[40px] px-md py-xs rounded-md bg-secondary text-on-secondary font-label text-label-lg whitespace-nowrap shrink-0 transition-colors duration-state-change hover:opacity-90">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+          <span data-design-text-token="label-lg">Join Class</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Enrolled Classes -->
+    <main class="flex-1 px-page-x py-lg flex flex-col gap-md">
+      <!-- Active Session Card -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-lg bg-surface p-md border border-outline flex flex-col gap-md">
+        <div class="flex items-start justify-between gap-sm">
+          <div>
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">CS402 · Mobile Programming II</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs">Dr. Karim El-Sayed · Section A</p>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-sm border-t border-outline-variant">
+          <div class="flex items-center gap-xs">
+            <span class="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container uppercase tracking-wider">SESSION ACTIVE · 01:38</span>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Mode 1 · 25m</span>
+        </div>
+
+        <a href="../location-punch-in/LocationPunchIn.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center min-h-[44px] px-md rounded-md bg-primary text-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Open Attendance Session</span>
+        </a>
+      </article>
+
+      <!-- Regular Enrolled Classes -->
+      <article class="rounded-lg bg-surface p-md border border-outline-variant flex flex-col gap-sm">
+        <div>
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">IT310 · Embedded Systems</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs">Dr. Hany El-Gamal · Section B</p>
+        </div>
+        <div class="flex items-center justify-between pt-sm border-t border-outline-variant">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">No active session</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">92% attendance</span>
+        </div>
+      </article>
+
+      <article class="rounded-lg bg-surface p-md border border-outline-variant flex flex-col gap-sm">
+        <div>
+          <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">SE204 · Software Engineering</h2>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant mt-xs">Dr. Mona Zaki · Section A</p>
+        </div>
+        <div class="flex items-center justify-between pt-sm border-t border-outline-variant">
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">No active session</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">88% attendance</span>
+        </div>
+      </article>
+    </main>
+
+    <!-- Join Class Bottom Sheet -->
+    <dialog id="join-sheet" data-component-id="modal-drawer" data-component-type="modal" data-component-variant="drawer" aria-labelledby="join-sheet-title" class="w-full max-w-[390px] mt-auto mb-0 mx-auto rounded-t-xl bg-surface-elevated text-on-surface-elevated border-t border-outline p-lg backdrop:bg-background/80">
+      <header class="flex items-center justify-between gap-md mb-md">
+        <h2 id="join-sheet-title" data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface-elevated">Join Class</h2>
+        <button type="button" onclick="document.getElementById(&#39;join-sheet&#39;).close()" aria-label="Close bottom sheet" class="inline-flex items-center justify-center w-9 h-9 rounded-sm text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        </button>
+      </header>
+
+      <div id="join-options" class="flex flex-col gap-sm">
+        <a href="../qr-scanner/QrCodeScanner.html" class="flex items-center gap-md p-md rounded-md bg-surface border border-outline hover:bg-background transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">qr_code_scanner</span>
+          <div>
+            <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Scan Class QR Code</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Point camera at your instructor&#39;s screen</p>
+          </div>
+        </a>
+
+        <button type="button" onclick="toggleManualEntry(true)" class="flex items-center gap-md p-md rounded-md bg-surface border border-outline hover:bg-background text-left transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[22px] text-secondary" aria-hidden="true">keyboard</span>
+          <div>
+            <p data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface">Enter Join Code Manually</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Type the 6-character code (e.g. CT-8492)</p>
+          </div>
+        </button>
+      </div>
+
+      <div id="manual-entry" hidden class="flex flex-col gap-md">
+        <label class="flex flex-col gap-xs">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Class Join Code</span>
+          <input type="text" placeholder="CT-8492" class="w-full min-h-[48px] px-md py-sm rounded-md bg-surface text-on-surface placeholder:text-on-surface-variant border border-outline font-body text-body-lg uppercase tabular-nums focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        </label>
+        <div class="flex items-center gap-sm">
+          <button type="button" onclick="toggleManualEntry(false)" class="flex-1 min-h-[44px] rounded-md bg-surface text-on-surface border border-outline font-label text-label-lg">
+            <span data-design-text-token="label-lg">Back</span>
+          </button>
+          <button type="button" onclick="document.getElementById(&#39;join-sheet&#39;).close()" class="flex-1 min-h-[44px] rounded-md bg-primary text-on-primary font-label text-label-lg">
+            <span data-design-text-token="label-lg">Join Class</span>
+          </button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Bottom Navigation -->
+    <nav aria-label="Primary navigation" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-elevated border-t border-outline px-md py-sm grid grid-cols-2 gap-sm z-20">
+      <a href="#" aria-current="page" class="flex flex-col items-center justify-center gap-xs py-xs rounded-sm text-primary">
+        <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">class</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Classes</span>
+      </a>
+      <a href="../profile/ProfileIdentity.html" class="flex flex-col items-center justify-center gap-xs py-xs rounded-sm text-on-surface-variant hover:text-on-surface">
+        <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+        <span data-design-text-token="label-md" class="font-label text-label-md">Profile</span>
+      </a>
+    </nav>
+  </div>
+
+  <script>
+    function toggleManualEntry(showManual) {
+      document.getElementById('join-options').hidden = showManual;
+      document.getElementById('manual-entry').hidden = !showManual;
+    }
+  </script>
+
+
+</body></html>

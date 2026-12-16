@@ -1,0 +1,187 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — QR Code Scanner</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between bg-background" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Scanner Top Controls -->
+    <header class="px-page-x pt-lg pb-md flex items-center justify-between gap-md z-10">
+      <a href="../student-home/StudentClassesHome.html" aria-label="Back to classes" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-elevated text-on-surface border border-outline">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </a>
+      <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-background">Scan Class QR</h1>
+      <button type="button" id="flash-btn" aria-pressed="false" aria-label="Toggle flashlight" onclick="toggleFlash(this)" class="inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-elevated text-on-surface border border-outline transition-colors duration-state-change">
+        <span id="flash-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">flash_off</span>
+      </button>
+    </header>
+
+    <!-- Realistic Camera Preview & Scanning Frame -->
+    <main class="flex-1 px-page-x flex flex-col items-center justify-center gap-lg">
+      <div class="relative w-64 h-64 rounded-lg bg-surface border border-outline flex items-center justify-center">
+        <!-- Corner Reticle Markers (clean, non-glowing) -->
+        <div class="absolute top-3 left-3 w-7 h-7 border-t-2 border-l-2 border-primary rounded-tl-sm"></div>
+        <div class="absolute top-3 right-3 w-7 h-7 border-t-2 border-r-2 border-primary rounded-tr-sm"></div>
+        <div class="absolute bottom-3 left-3 w-7 h-7 border-b-2 border-l-2 border-primary rounded-bl-sm"></div>
+        <div class="absolute bottom-3 right-3 w-7 h-7 border-b-2 border-r-2 border-primary rounded-br-sm"></div>
+
+        <!-- Subtle Simulated QR Target Inside Frame -->
+        <div class="p-sm rounded-sm bg-on-background/90">
+          <svg width="88" height="88" viewBox="0 0 88 88" fill="none" aria-hidden="true">
+            <rect x="4" y="4" width="24" height="24" rx="2" stroke="#060D24" stroke-width="4"></rect>
+            <rect x="11" y="11" width="10" height="10" fill="#060D24"></rect>
+            <rect x="60" y="4" width="24" height="24" rx="2" stroke="#060D24" stroke-width="4"></rect>
+            <rect x="67" y="11" width="10" height="10" fill="#060D24"></rect>
+            <rect x="4" y="60" width="24" height="24" rx="2" stroke="#060D24" stroke-width="4"></rect>
+            <rect x="11" y="67" width="10" height="10" fill="#060D24"></rect>
+            <rect x="38" y="8" width="12" height="12" fill="#060D24"></rect>
+            <rect x="38" y="38" width="12" height="12" fill="#060D24"></rect>
+            <rect x="58" y="38" width="22" height="10" fill="#060D24"></rect>
+            <rect x="8" y="38" width="20" height="10" fill="#060D24"></rect>
+            <rect x="38" y="62" width="16" height="18" fill="#060D24"></rect>
+            <rect x="64" y="62" width="16" height="18" fill="#060D24"></rect>
+          </svg>
+        </div>
+      </div>
+
+      <div class="text-center flex flex-col gap-xs">
+        <p id="scan-status" data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Valid class QR code detected</p>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">On-device detection via Google ML Kit</p>
+      </div>
+    </main>
+
+    <!-- Detection Feedback Bottom Card -->
+    <footer class="px-page-x pb-lg pt-md">
+      <div class="rounded-lg bg-surface-elevated border border-outline p-md flex flex-col gap-md">
+        <div class="flex items-start justify-between gap-sm">
+          <div>
+            <span data-design-text-token="label-sm" class="inline-flex items-center px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm uppercase tracking-wider mb-xs">CODE DETECTED</span>
+            <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">CS402 · Mobile Programming II</h2>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums mt-xs">Join Code: CT-8492 · Section A</p>
+          </div>
+        </div>
+
+        <a href="../student-home/StudentClassesHome.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center min-h-[48px] px-lg rounded-md bg-primary text-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Join Class</span>
+        </a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function toggleFlash(btn) {
+      var active = btn.getAttribute('aria-pressed') === 'true';
+      btn.setAttribute('aria-pressed', String(!active));
+      var icon = document.getElementById('flash-icon');
+      icon.textContent = active ? 'flash_off' : 'flash_on';
+      btn.className = !active
+        ? 'inline-flex items-center justify-center w-10 h-10 rounded-md bg-primary text-on-primary border border-primary transition-colors duration-state-change'
+        : 'inline-flex items-center justify-center w-10 h-10 rounded-md bg-surface-elevated text-on-surface border border-outline transition-colors duration-state-change';
+    }
+  </script>
+
+
+</body></html>

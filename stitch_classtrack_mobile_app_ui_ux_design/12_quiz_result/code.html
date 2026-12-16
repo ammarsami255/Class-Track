@@ -1,0 +1,200 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Quiz Result</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-x pt-lg pb-md flex flex-col gap-sm border-b border-outline-variant">
+      <div class="flex items-center justify-between gap-sm">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-background">Quiz Result</h1>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Tariq Mansour · 20231408</p>
+      </div>
+      <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">CS402 · Mobile Programming II</p>
+    </header>
+
+    <main class="flex-1 px-page-x py-lg flex flex-col gap-lg">
+      <!-- Result Summary -->
+      <section aria-label="Score and verification summary" class="rounded-lg bg-surface border border-outline-variant p-md flex flex-col gap-md">
+        <div class="flex items-center justify-between">
+          <div>
+            <span data-design-text-token="timer-lg" class="font-timer text-timer-lg text-on-background tabular-nums">4 / 5</span>
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface-variant tabular-nums mt-xs">80%</p>
+          </div>
+          <span data-design-text-token="label-sm" class="px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm uppercase tracking-wider">PRESENT · VERIFIED</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-sm pt-sm border-t border-outline-variant">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant block">Distance</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface tabular-nums">18m away</span>
+          </div>
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant block">Submitted</span>
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface tabular-nums">14:02:41</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Question-by-Question Review -->
+      <section aria-label="Question review" class="flex flex-col gap-sm">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-background">Question Review</h2>
+
+        <div class="rounded-lg bg-surface border border-outline-variant divide-y divide-outline-variant">
+          <div class="p-md flex items-start justify-between gap-sm">
+            <div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">1. Persisting UI state across rotation</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container mt-xs">Your answer: ViewModel</p>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-on-success-container shrink-0" aria-label="Correct">check_circle</span>
+          </div>
+
+          <div class="p-md flex items-start justify-between gap-sm">
+            <div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">2. Vertical layout in Compose</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container mt-xs">Your answer: Column</p>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-on-success-container shrink-0" aria-label="Correct">check_circle</span>
+          </div>
+
+          <div class="p-md flex items-start justify-between gap-sm">
+            <div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">3. SQL queries in Room</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container mt-xs">Your answer: DAO interface</p>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-on-success-container shrink-0" aria-label="Correct">check_circle</span>
+          </div>
+
+          <div class="p-md flex items-start justify-between gap-sm">
+            <div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">4. Coroutine builder returning Deferred</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-error-container mt-xs">Your answer: launch · Correct: async</p>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-on-error-container shrink-0" aria-label="Incorrect">cancel</span>
+          </div>
+
+          <div class="p-md flex items-start justify-between gap-sm">
+            <div>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface">5. Precise GPS attendance permission</p>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container mt-xs">Your answer: ACCESS_FINE_LOCATION</p>
+            </div>
+            <span class="material-symbols-outlined text-[20px] text-on-success-container shrink-0" aria-label="Correct">check_circle</span>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Return to Classes Footer -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-elevated border-t border-outline px-page-x py-md z-20">
+      <a href="../student-home/StudentClassesHome.html" class="w-full inline-flex items-center justify-center min-h-[48px] px-lg rounded-md bg-primary text-on-primary font-label text-label-lg">
+        <span data-design-text-token="label-lg">Return to Classes</span>
+      </a>
+    </footer>
+  </div>
+
+
+</body></html>

@@ -1,0 +1,299 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Live Attendance Dashboard</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Persistent Active Session Header -->
+    <header class="sticky top-0 z-20 bg-surface-elevated border-b border-outline px-page-x pt-md pb-md flex flex-col gap-sm">
+      <div class="flex items-center justify-between gap-sm">
+        <a href="../teacher-home/TeacherClassesHome.html" class="inline-flex items-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">CS402</span>
+        </a>
+        <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Dr. Karim El-Sayed · FAC-1042</p>
+      </div>
+
+      <div class="flex items-center justify-between gap-md">
+        <div class="flex flex-col">
+          <div class="flex items-center gap-xs">
+            <span class="inline-block w-2 h-2 rounded-full bg-success" aria-hidden="true"></span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container uppercase tracking-wider">SESSION ACTIVE</span>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums mt-xs">MODE 2 · 25m radius</span>
+        </div>
+        <div class="text-right">
+          <span id="live-timer" data-design-text-token="timer-lg" class="font-timer text-timer-lg text-primary tabular-nums">01:18</span>
+        </div>
+      </div>
+
+      <!-- Summary Counts -->
+      <div class="grid grid-cols-3 gap-sm pt-xs">
+        <div class="px-sm py-xs rounded-sm bg-surface border border-outline-variant flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">PRESENT</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-success-container tabular-nums">24</span>
+        </div>
+        <div class="px-sm py-xs rounded-sm bg-surface border border-outline-variant flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">REJECTED</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-error-container tabular-nums">3</span>
+        </div>
+        <div class="px-sm py-xs rounded-sm bg-surface border border-outline-variant flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant uppercase">ABSENT</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface tabular-nums">7</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1 px-page-x py-md flex flex-col gap-md">
+      <!-- Tabs: Attendance / Quiz Results -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+        <div role="tablist" aria-label="Live session views" class="grid grid-cols-2 p-xs rounded-md bg-surface border border-outline-variant gap-xs">
+          <button role="tab" id="tab-attendance" aria-selected="true" aria-controls="panel-attendance" tabindex="0" onclick="switchDashboardTab(&#39;attendance&#39;)" class="min-h-[40px] px-md rounded-sm bg-surface-elevated text-primary font-label text-label-lg border border-outline transition-colors duration-state-change">
+            <span data-design-text-token="label-lg">Attendance</span>
+          </button>
+          <button role="tab" id="tab-quiz" aria-selected="false" aria-controls="panel-quiz" tabindex="-1" onclick="switchDashboardTab(&#39;quiz&#39;)" class="min-h-[40px] px-md rounded-sm text-on-surface-variant font-label text-label-lg transition-colors duration-state-change hover:text-on-surface">
+            <span data-design-text-token="label-lg">Quiz Results</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Panel 1: Attendance List -->
+      <section id="panel-attendance" role="tabpanel" aria-labelledby="tab-attendance" class="rounded-lg bg-surface border border-outline-variant divide-y divide-outline-variant">
+        <div class="px-md py-md flex items-center justify-between gap-sm">
+          <div class="min-w-0">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Tariq Mansour</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">20231408 · 18m · 14:02:41</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span data-design-text-token="label-sm" class="px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm uppercase">PRESENT</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">Quiz: 4/5</span>
+          </div>
+        </div>
+
+        <div class="px-md py-md flex items-center justify-between gap-sm">
+          <div class="min-w-0">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Nourhan Adel</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">20231192 · 11m · 14:02:35</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span data-design-text-token="label-sm" class="px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm uppercase">PRESENT</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">Quiz: 5/5</span>
+          </div>
+        </div>
+
+        <div class="px-md py-md flex items-center justify-between gap-sm">
+          <div class="min-w-0">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Omar Farouk</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">20231820 · 64m · 14:02:29</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span data-design-text-token="label-sm" class="px-sm py-xs rounded-sm bg-error-container text-on-error-container font-label text-label-sm uppercase">REJECTED</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">Outside 25m</span>
+          </div>
+        </div>
+
+        <div class="px-md py-md flex items-center justify-between gap-sm">
+          <div class="min-w-0">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Salma Hassan</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">20231088 · 14m · 14:02:18</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span data-design-text-token="label-sm" class="px-sm py-xs rounded-sm bg-success-container text-on-success-container font-label text-label-sm uppercase">PRESENT</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant tabular-nums">Quiz: 4/5</span>
+          </div>
+        </div>
+
+        <div class="px-md py-md flex items-center justify-between gap-sm">
+          <div class="min-w-0">
+            <p data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Youssef Ibrahim</p>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">20231654 · —</p>
+          </div>
+          <div class="flex flex-col items-end gap-xs shrink-0">
+            <span data-design-text-token="label-sm" class="px-sm py-xs rounded-sm bg-surface-elevated text-on-surface-variant border border-outline font-label text-label-sm uppercase">ABSENT</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tab Panel 2: Quiz Results -->
+      <section id="panel-quiz" role="tabpanel" aria-labelledby="tab-quiz" hidden class="flex flex-col gap-md">
+        <!-- Class Average -->
+        <div class="rounded-lg bg-surface border border-outline-variant p-md flex items-center justify-between">
+          <div>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Class Average</span>
+            <p data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface tabular-nums mt-xs">4.1 / 5 · 82%</p>
+          </div>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">24 submissions</span>
+        </div>
+
+        <!-- Score Distribution -->
+        <div class="rounded-lg bg-surface border border-outline-variant p-md flex flex-col gap-sm">
+          <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-surface">Score Distribution</h2>
+          <div class="flex flex-col gap-sm">
+            <div class="flex items-center gap-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant w-8 tabular-nums">5/5</span>
+              <div class="flex-1 h-2 rounded-full bg-surface-elevated overflow-hidden"><div class="h-full bg-secondary w-[42%]"></div></div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface w-6 text-right tabular-nums">10</span>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant w-8 tabular-nums">4/5</span>
+              <div class="flex-1 h-2 rounded-full bg-surface-elevated overflow-hidden"><div class="h-full bg-secondary w-[38%]"></div></div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface w-6 text-right tabular-nums">9</span>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant w-8 tabular-nums">3/5</span>
+              <div class="flex-1 h-2 rounded-full bg-surface-elevated overflow-hidden"><div class="h-full bg-secondary w-[16%]"></div></div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface w-6 text-right tabular-nums">4</span>
+            </div>
+            <div class="flex items-center gap-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant w-8 tabular-nums">≤2/5</span>
+              <div class="flex-1 h-2 rounded-full bg-surface-elevated overflow-hidden"><div class="h-full bg-secondary w-[4%]"></div></div>
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface w-6 text-right tabular-nums">1</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Individual Scores -->
+        <div class="rounded-lg bg-surface border border-outline-variant divide-y divide-outline-variant">
+          <div class="px-md py-sm flex items-center justify-between">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Nourhan Adel · 20231192</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-success-container tabular-nums">5 / 5</span>
+          </div>
+          <div class="px-md py-sm flex items-center justify-between">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Tariq Mansour · 20231408</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface tabular-nums">4 / 5</span>
+          </div>
+          <div class="px-md py-sm flex items-center justify-between">
+            <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface">Salma Hassan · 20231088</span>
+            <span data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface tabular-nums">4 / 5</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    function switchDashboardTab(tab) {
+      var isAtt = tab === 'attendance';
+      var tAtt = document.getElementById('tab-attendance');
+      var tQuiz = document.getElementById('tab-quiz');
+      var pAtt = document.getElementById('panel-attendance');
+      var pQuiz = document.getElementById('panel-quiz');
+
+      var activeCls = 'min-h-[40px] px-md rounded-sm bg-surface-elevated text-primary font-label text-label-lg border border-outline transition-colors duration-state-change';
+      var inactiveCls = 'min-h-[40px] px-md rounded-sm text-on-surface-variant font-label text-label-lg transition-colors duration-state-change hover:text-on-surface';
+
+      tAtt.setAttribute('aria-selected', String(isAtt));
+      tQuiz.setAttribute('aria-selected', String(!isAtt));
+      tAtt.className = isAtt ? activeCls : inactiveCls;
+      tQuiz.className = !isAtt ? activeCls : inactiveCls;
+      pAtt.hidden = !isAtt;
+      pQuiz.hidden = isAtt;
+    }
+  </script>
+
+
+</body></html>

@@ -1,0 +1,215 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Error &amp; Edge Cases</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between pb-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-x pt-lg pb-md flex flex-col gap-sm border-b border-outline-variant">
+      <div class="flex items-center justify-between">
+        <a href="../student-home/StudentClassesHome.html" class="inline-flex items-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Classes</span>
+        </a>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">System States</span>
+      </div>
+
+      <!-- State Selector for Inspecting All 6 Edge Cases -->
+      <div class="flex flex-wrap gap-xs pt-xs" role="tablist" aria-label="Error states">
+        <button type="button" onclick="showError(&#39;loc-off&#39;)" class="err-tab px-sm py-xs rounded-sm bg-surface-elevated border border-primary text-primary font-label text-label-md">GPS Off</button>
+        <button type="button" onclick="showError(&#39;loc-denied&#39;)" class="err-tab px-sm py-xs rounded-sm bg-surface border border-outline-variant text-on-surface-variant font-label text-label-md">GPS Denied</button>
+        <button type="button" onclick="showError(&#39;loc-perm&#39;)" class="err-tab px-sm py-xs rounded-sm bg-surface border border-outline-variant text-on-surface-variant font-label text-label-md">GPS Permanent</button>
+        <button type="button" onclick="showError(&#39;cam-denied&#39;)" class="err-tab px-sm py-xs rounded-sm bg-surface border border-outline-variant text-on-surface-variant font-label text-label-md">Camera Denied</button>
+        <button type="button" onclick="showError(&#39;offline&#39;)" class="err-tab px-sm py-xs rounded-sm bg-surface border border-outline-variant text-on-surface-variant font-label text-label-md">No Internet</button>
+        <button type="button" onclick="showError(&#39;expired&#39;)" class="err-tab px-sm py-xs rounded-sm bg-surface border border-outline-variant text-on-surface-variant font-label text-label-md">Expired</button>
+      </div>
+    </header>
+
+    <!-- Calm, Actionable Error Body -->
+    <main class="flex-1 px-page-x flex flex-col items-center justify-center text-center gap-md">
+      <div class="w-14 h-14 rounded-full bg-surface border border-outline flex items-center justify-center">
+        <span id="err-icon" class="material-symbols-outlined text-[28px] text-primary" aria-hidden="true">location_off</span>
+      </div>
+
+      <div class="flex flex-col gap-xs max-w-[300px]">
+        <h1 id="err-title" data-design-text-token="headline-md" class="font-headline text-headline-md text-on-background">Location Services Disabled</h1>
+        <p id="err-desc" data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Turn on device GPS to verify your distance from the classroom and record attendance.</p>
+      </div>
+    </main>
+
+    <!-- Action Buttons -->
+    <footer class="px-page-x pt-md flex flex-col gap-sm">
+      <button id="err-primary-btn" type="button" class="w-full inline-flex items-center justify-center min-h-[48px] px-lg rounded-md bg-primary text-on-primary font-label text-label-lg">
+        <span id="err-primary-label" data-design-text-token="label-lg">Enable Location</span>
+      </button>
+      <a href="../student-home/StudentClassesHome.html" class="w-full inline-flex items-center justify-center min-h-[44px] px-lg rounded-md bg-surface text-on-surface border border-outline font-label text-label-lg">
+        <span data-design-text-token="label-lg">Return to Classes</span>
+      </a>
+    </footer>
+  </div>
+
+  <script>
+    var STATES = {
+      'loc-off': {
+        icon: 'location_off',
+        title: 'Location Services Disabled',
+        desc: 'Turn on device GPS to verify your distance from the classroom and record attendance.',
+        action: 'Enable Location'
+      },
+      'loc-denied': {
+        icon: 'wrong_location',
+        title: 'Location Permission Denied',
+        desc: 'ClassTrack needs location access during active sessions to confirm you are inside the allowed radius.',
+        action: 'Enable Location'
+      },
+      'loc-perm': {
+        icon: 'settings',
+        title: 'Location Permission Required',
+        desc: 'Location access was permanently denied. Allow location permissions in your device settings to continue.',
+        action: 'Open App Settings'
+      },
+      'cam-denied': {
+        icon: 'no_photography',
+        title: 'Camera Permission Denied',
+        desc: 'Allow camera access in device settings to scan class QR codes, or enter the join code manually.',
+        action: 'Open App Settings'
+      },
+      'offline': {
+        icon: 'wifi_off',
+        title: 'No Internet Connection',
+        desc: 'Check your Wi-Fi or mobile data connection to sync attendance and quiz submissions.',
+        action: 'Retry'
+      },
+      'expired': {
+        icon: 'timer_off',
+        title: 'Session Expired',
+        desc: 'The 120-second attendance window for CS402 has closed. Contact your instructor if you missed the check-in.',
+        action: 'Return to Classes'
+      }
+    };
+
+    function showError(key) {
+      var s = STATES[key];
+      document.getElementById('err-icon').textContent = s.icon;
+      document.getElementById('err-title').textContent = s.title;
+      document.getElementById('err-desc').textContent = s.desc;
+      document.getElementById('err-primary-label').textContent = s.action;
+
+      var tabs = document.querySelectorAll('.err-tab');
+      var keys = ['loc-off', 'loc-denied', 'loc-perm', 'cam-denied', 'offline', 'expired'];
+      tabs.forEach(function(t, idx) {
+        if (keys[idx] === key) {
+          t.className = 'err-tab px-sm py-xs rounded-sm bg-surface-elevated border border-primary text-primary font-label text-label-md';
+        } else {
+          t.className = 'err-tab px-sm py-xs rounded-sm bg-surface border border-outline-variant text-on-surface-variant font-label text-label-md';
+        }
+      });
+    }
+  </script>
+
+
+</body></html>

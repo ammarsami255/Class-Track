@@ -1,0 +1,143 @@
+# ClassTrack — Firebase Database, Rules, and Security Reference
+
+This document centralizes all verified Firebase configuration, authentication flows, Firestore collections, queries, realtime listeners, composite indexes, Security Rules behavior, Storage decisions, and `P8` security risks for project **`class-track-13e3a`**.
+
+> **Verification Discipline:** All collections, documents, queries, and rules listed under *Verified* sections were directly observed on live project `class-track-13e3a` and in local repository files (`firestore.rules`, `firestore.indexes.json`, `lib/features/*/repositories/`). Proposed future additions are explicitly marked **`PROPOSED`**. Never invent collections, rules, or deployed Cloud Functions. Read [don't-edit-what.md](./don't-edit-what.md) before modifying database contracts.
+
+---
+
+## 1. Firebase Project Information (Verified)
+
+- **Project ID:** `class-track-13e3a` (`Class-Track`, Project Number `110113215030`)
+- **Console URL:** https://console.firebase.google.com/project/class-track-13e3a/overview
+- **Billing Tier:** Spark (`Billing Enabled: No`)
+- **Firestore Database:** `(default)` in location `nam5`
+- **Registered Apps (Verified via `firebase apps:list`):**
+  - Android: `1:110113215030:android:1e180a403e03eb67ab3e97`
+  - iOS: `1:110113215030:ios:61cdda1ce1120bdcab3e97`
+  - Web: `1:110113215030:web:bca4053da8cd2c94ab3e97`
+  - Windows: `1:110113215030:web:867d6bcad9198a8bab3e97`
+- **Local Configuration Files:** `.firebaserc`, `firebase.json`, `lib/firebase_options.dart`, `firestore.rules`, `firestore.indexes.json`, `lib/core/utils/firestore_helpers.dart`.
+- **Firebase Cloud Functions:** **Not deployed** (no `functions/` directory; Spark plan `Billing Enabled: No` blocks Cloud Functions deployment).
+- **Firebase Storage:** **Not configured / Not used** (no user avatar uploads or file storage exist in `Assig-pdf/` or Stitch designs; do **not** add Storage dependencies or uploads unless a new requirement demands it).
+- **GCP API Key Restrictions:** `Not verified – requires further investigation` (must be checked in Google Cloud Console for Android package/SHA-1 & iOS bundle restriction).
+
+---
+
+## 2. Authentication Flow & User Roles (Verified)
+
+Implemented via `FirebaseAuthRepository` + `FirestoreUserRepository` (`lib/features/authentication/repositories/firebase_auth_repository.dart`, `lib/features/profile_identity/repositories/firestore_user_repository.dart`):
+
+1. **Sign-Up:** Firebase Authentication creates the auth user (`email`/`password`), then `FirestoreUserRepository.createUserProfile()` writes `users/{uid}` with fields:
+   - `uid`, `fullName`, `email` (lowercased), `role` (`'teacher'` or `'student'`), `academicId`, `createdAt` (`FieldValue.serverTimestamp()`), `updatedAt` (`FieldValue.serverTimestamp()`).
+2. **Sign-In:** Firebase Auth authenticates credentials, then loads `users/{uid}` from Firestore to resolve authoritative `role` and `academicId`.
+3. **Role Immutability:** `FirestoreUserRepository.updateUserProfile()` updates only `fullName`, `academicId`, and `updatedAt`, intentionally omitting `role`, `uid`, and `createdAt` to comply with immutable-role Security Rules.
+4. **Auth Gap / Risk Noted:** On initial `create` of `users/{uid}`, an authenticating user can currently self-select `'teacher'` or `'student'` (matching `01_authentication/code.html` role selector cards), after which `role` is immutable. Whether Teacher account creation requires invite/verification is a pending policy decision (see [Known-issues-and-risks.md](./Known-issues-and-risks.md)).
+
+---
+
+## 3. Verified Existing Firestore Collections & Schema
+
+Centralized collection names live in `FirestoreCollections` (`lib/core/utils/firestore_helpers.dart`):
+
+### 1. `users/{uid}` *(Verified: 5 documents live)*
+- Observed fields: `uid` (String), `fullName` (String), `email` (String), `role` (`"teacher"` | `"student"`), `academicId` (String), `createdAt` (Timestamp), `updatedAt` (Timestamp).
+- Sample users observed: `Dr. Karim El-Sayed` (`teacher`, `FAC-1042`), `Tariq Mansour` (`student`, `20231408`), `Nourhan Adel` (`student`, `20231192`), `Ammar Sami` (`teacher`, `123456`), `ammar sami` (`student`, `123456`).
+
+### 2. `classes/{classId}` *(Verified: 4 documents live)*
+- Observed fields: `classId` (String), `courseCode` (String, uppercased e.g. `CS402`), `name` (String), `description` (String), `section` (String), `teacherId` (String), `teacherName` (String), `teacherAcademicId` (String), `joinCode` (String e.g. `CT-8492`), `enrolledCount` (int), `isActive` (bool), `activeSessionId` (String?), `activeSessionExpiry` (Timestamp?), `createdAt` (Timestamp).
+
+### 3. `join_codes/{joinCode}` *(Verified: 4 documents live)*
+- Document ID equals normalized `joinCode` (`CT-8492`, `CT-5120`, `CT-3914`, `CT-7255`).
+- Observed fields: `joinCode`, `classId`, `courseCode`, `name`, `section`, `teacherId`, `teacherName`, `teacherAcademicId`, `isActive`.
+- Created atomically in a `WriteBatch` alongside `classes/{classId}` in `FirestoreClassRepository.createClass()` (`lib/features/teacher_classes/repositories/firestore_class_repository.dart`). Allows direct `.doc(normalizedCode).get()` lookup without exposing private student rosters.
+
+### 4. `enrollments/{classId}_{studentId}` *(Verified: 2 documents live)*
+- Deterministic composite ID prevents duplicate enrollment (`${classId}_${student.uid}`).
+- Observed fields: `enrollmentId`, `classId`, `studentId`, `studentName`, `studentAcademicId`, `teacherId`, `joinCode`, `attendancePercent`, `status` (`"active"`), `enrolledAt` (Timestamp).
+- Joined atomically in `FirestoreEnrollmentRepository.joinClassByCode()` alongside `FieldValue.increment(1)` on `classes/{classId}.enrolledCount`.
+
+### 5. `attendance_sessions/{sessionId}` *(Verified: 1 document live)*
+- Observed fields: `sessionId`, `classId`, `teacherId`, `mode` (`"location_punch_in"` | `"location_restricted_quiz"`), `teacherLocation` (`{latitude: double, longitude: double}`), `allowedRadius` (double meters), `startTime` (Timestamp), `expiryTime` (Timestamp), `status` (`"active"` | `"closed"`), `quizId` (optional String).
+- Created/closed in batch with updating `classes/{classId}.activeSessionId` and `activeSessionExpiry`.
+
+### 6. `attendance_records/{sessionId}_{studentId}` *(Verified: 1 document live)*
+- Deterministic composite ID enforces one record per student per session (`${sessionId}_${student.uid}`).
+- Observed fields: `recordId`, `sessionId`, `classId`, `teacherId`, `studentId`, `studentName`, `studentAcademicId`, `timestamp` (Timestamp), `studentLocation` (`{latitude: double, longitude: double}`), `distance` (double meters), `status` (`"present"` | `"rejected"` | `"absent"`), optional `quizScore` (int), optional `quizTotal` (int).
+
+### 7. `quizzes/{quizId}` + Subcollection `questions/{questionId}` *(Verified: 1 quiz doc + `q_0..q_4` live)*
+- `quizzes/{quizId}` fields: `quizId`, `sessionId`, `classId`, `teacherId`, `title`, `questionCount` (enforced `== 5`), `createdAt` (Timestamp).
+- `quizzes/{quizId}/questions/{questionId}` fields (`q_0`..`q_4`): `questionId`, `order` (int `0..4`), `prompt` (String), `options` (`List<String>`), `correctOptionIndex` (int).
+
+### 8. `quiz_submissions/{sessionId}_{studentId}` *(Verified: 1 document live)*
+- Deterministic composite ID enforces single quiz attempt per student per session (`${quiz.sessionId}_${student.uid}`).
+- Observed fields: `submissionId`, `quizId`, `sessionId`, `classId`, `teacherId`, `studentId`, `studentName`, `studentAcademicId`, `answers` (`List<int>` length 5), `score` (int), `totalQuestions` (`5`), `submittedAt` (Timestamp).
+
+---
+
+## 4. Collection Relationships
+
+```text
+users/{uid} (teacher | student)
+  ├──[teacherId]──▶ classes/{classId} ──(1:1 batch)──▶ join_codes/{joinCode}
+  │                     │
+  │                     ├──▶ enrollments/{classId}_{studentId}
+  │                     │
+  │                     └──▶ attendance_sessions/{sessionId}
+  │                                ├──▶ attendance_records/{sessionId}_{studentId}
+  │                                └──▶ quizzes/{quizId} ──▶ questions/{q_0..q_4}
+  │                                            └──▶ quiz_submissions/{sessionId}_{studentId}
+```
+
+---
+
+## 5. Verified Queries, Realtime Streams & Composite Indexes
+
+### Active Queries & Realtime Streams in Repository Layer
+| Repository | Method | Type | Firestore Query |
+|---|---|---|---|
+| `FirestoreUserRepository` | `watchUserProfile(uid)` | Stream | `_users.doc(uid).snapshots()` |
+| `FirestoreClassRepository` | `watchTeacherClasses(teacherId)` | Stream | `_classes.where('teacherId', ==).orderBy('createdAt', descending: true)` |
+| `FirestoreClassRepository` | `watchClassById(classId)` | Stream | `_classes.doc(classId).snapshots()` |
+| `FirestoreClassRepository` | `findClassByJoinCode(code)` | Get | `_joinCodes.doc(normalizedCode).get()` |
+| `FirestoreEnrollmentRepository` | `watchClassEnrollments(classId, teacherId)` | Stream | `_enrollments.where('classId', ==).where('teacherId', ==).where('status', == 'active').orderBy('enrolledAt', descending: true)` |
+| `FirestoreEnrollmentRepository` | `fetchStudentEnrolledClassIds(studentId)` | Get | `_enrollments.where('studentId', ==).where('status', == 'active').orderBy('enrolledAt', descending: true)` |
+| `FirestoreAttendanceRepository` | `watchSession(sessionId)` | Stream | `_sessions.doc(sessionId).snapshots()` |
+| `FirestoreAttendanceRepository` | `watchSessionAttendanceRecords(sessionId, teacherId)` | Stream | `_records.where('sessionId', ==).where('teacherId', ==).orderBy('timestamp', descending: true)` |
+| `FirestoreQuizRepository` | `fetchQuizQuestions(quizId)` | Get | `_quizzes.doc(quizId).collection('questions').orderBy('order').get()` |
+| `FirestoreQuizRepository` | `watchSessionQuizSubmissions(sessionId, teacherId)` | Stream | `_submissions.where('sessionId', ==).where('teacherId', ==).orderBy('submittedAt', descending: true)` |
+
+### Composite Indexes (`firestore.indexes.json` — Verified 8 Indexes Deployed)
+All 8 composite indexes declared in `firestore.indexes.json` were verified deployed on `class-track-13e3a` via `firebase firestore:indexes --project class-track-13e3a` (supporting the `classes`, `enrollments`, `attendance_sessions`, `attendance_records`, and `quiz_submissions` ordered queries above).
+
+### Query Gap for Future Feature `08_student_classes_home` (`PROPOSED`)
+Currently `EnrollmentRepository` only provides `Future<List<String>> fetchStudentEnrolledClassIds(studentId)` (`lib/features/class_details/repositories/enrollment_repository.dart`). For live active-session updates on Student Home (`08`), **`PROPOSED`** additions to `EnrollmentRepository` / `ClassRepository` include:
+- `Stream<List<String>> watchStudentEnrolledClassIds(String studentId)` (using existing `(studentId, status, enrolledAt)` index), and/or
+- Watching `classes` docs matching enrolled `classId`s (`watchClassById`) so active session banners (`activeSessionId`, `activeSessionExpiry`) appear in real time.
+
+---
+
+## 6. Security Rules Behavior & Backend Validation Analysis
+
+### Verified Behavior in Deployed `firestore.rules`
+The existing deployed `firestore.rules` protects all 8 top-level collections plus the `questions` subcollection and enforces:
+- **User profiles (`users/{uid}`):** Authenticated owner reads own profile; `role` is immutable once created.
+- **Classes (`classes/{classId}`) & `join_codes`:** Only the owning teacher manages class records; students can look up valid `join_codes/{code}`.
+- **Enrollments (`enrollments/{classId}_{studentId}`):** Students create only their own deterministic enrollment doc (`studentId == request.auth.uid`); teachers read rosters only for their own classes.
+- **Sessions & Attendance (`attendance_sessions`, `attendance_records`):**
+  - Only the owning teacher starts/closes sessions.
+  - Only enrolled students can submit attendance (`enrollments/{classId}_{uid}` existence checked in rules).
+  - Deterministic composite ID `${sessionId}_${studentId}` + create-only rules block duplicate submissions (`FR6`).
+  - Rules verify session status is `'active'`, `request.time <= session.expiryTime`, and `status == 'present'` requires `distance <= allowedRadius`.
+  - Complete session `attendance_records` and `quiz_submissions` reads/streams are scoped to the owning `teacherId`; students only read their own record/submission.
+
+### Critical Security Limitations & Mitigations (`P8` & `NFR2`)
+
+| Risk Area | Current Status / Gap | Assignment Impact (`P8` / `NFR2` / `FR7`) | Mitigation Options |
+|---|---|---|---|
+| **1. Client-Supplied GPS Coordinates & Mock GPS** | Client reads device GPS and sends `{latitude, longitude}` + computed `distance` to Firestore. No `Position.isMocked` check yet. | Direct assignment risk: student spoofing GPS or crafting `distance <= allowedRadius` payloads. | Check `Position.isMocked` (`geolocator`) on client; validate server-side distance inside Cloud Function if upgraded to Blaze; document Spark-plan rules limitation explicitly in report if Blaze unavailable. |
+| **2. Quiz Answer Key Readability (`correctOptionIndex`)** | `quizzes/{quizId}/questions/{qId}` stores `correctOptionIndex` directly inside docs students read in `fetchQuizQuestions()`, and client computes `score`. | A malicious student inspecting Firestore responses could extract answers before submitting (`P8` / `FR7` backend validation). | **`PROPOSED` (Requires Blaze/Cloud Functions OR Split Collection):** Move `correctOptionIndex` into a teacher-only subcollection/field + grade via Cloud Function `submitQuizAndAttendance` (**recommended for full security**). If Spark plan stays mandatory, document clearly that client grading is a Spark-plan constraint requiring Blaze Cloud Functions in production. |
+| **3. Session Expiry Client Clock Drift** | `FirestoreAttendanceRepository.startSession()` sets `startTime: FieldValue.serverTimestamp()` while `expiryTime` uses client `DateTime.now().add(duration)`. | Skewed teacher device clock can prematurely expire or over-extend a 120s session relative to Firestore `request.time`. | Use trusted server time (Cloud Function `startAttendanceSession`) or read back server `startTime` / compensate clock offset via server time check. |
+| **4. Self-Selected Role on Signup** | Signup allows creating `users/{uid}` with `'teacher'` or `'student'` (immutable afterward). | A student could register a second account with `'teacher'` role. | **`PROPOSED`:** Restrict teacher signup via institutional domain allowlist/verification code or Custom Auth Claims / admin provisioning. |
+| **5. Insecure Local Storage** | No `flutter_secure_storage` package configured if local tokens/sensitive state are cached outside Firebase Auth SDK. | Assignment `P8` specifically tests awareness of insecure storage (`SharedPreferences` vs secure keystore). | Keep auth tokens inside Firebase Auth SDK; use `flutter_secure_storage` for any sensitive cached values. |
+| **6. Exposed API Keys & Network Security** | `lib/firebase_options.dart` contains public Firebase Web/Mobile config keys (normal for Firebase, but **GCP API key HTTP/Android/iOS restrictions not yet verified**). HTTPS is used for Firebase; Android cleartext/certificate posture unverified. | `P8` / `Task No.02` (`Q15`): exposed keys & insecure network traffic. | Verify GCP Console API key restrictions (Android SHA-1 + package, iOS bundle, HTTP referrers); ensure `usesCleartextTraffic` remains disabled in Android release config; never place Cloud AI secret keys inside Flutter Dart code (always proxy via backend). |

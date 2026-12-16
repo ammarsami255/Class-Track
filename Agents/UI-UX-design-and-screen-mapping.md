@@ -1,0 +1,173 @@
+# ClassTrack — UI/UX Design System and 13-Screen Mapping
+
+This document is the UI/UX implementation reference for all frontend agents working on **ClassTrack**.
+
+> **MANDATORY RULE FOR ALL UI/FRONTEND AGENTS:**
+> The HTML/CSS files inside `stitch_classtrack_mobile_app_ui_ux_design/` and the shared tokens in `classtrack_nctu_design_system.md` represent the **approved application design**.
+> Future agents MUST reproduce these exact designs using **native Flutter widgets** (`Scaffold`, `SafeArea`, `CustomScrollView`/`SingleChildScrollView`, `LayoutBuilder`, Flutter vector painting / Material icons, `qr_flutter`) and reuse `lib/core/theme/` + `lib/core/widgets/`.
+> **NEVER** use a `WebView`, embed HTML/screenshots as backgrounds, switch to light/generic Material 3 styling, or invent an alternative visual aesthetic. Read [README.md](./README.md) and [don't-edit-what.md](./don't-edit-what.md) first.
+
+---
+
+## 1. Shared Visual Design System Summary (`classtrack_nctu_design_system.md`)
+
+Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.dart`, `app_spacing.dart`, `app_theme.dart`) and `pubspec.yaml` (`Inter` fonts):
+
+### Color Palette (`AppColors` — Dark Navy Tonal Stepping, Zero Drop Shadows/Gradients)
+| Token | Hex | Intended Usage |
+|---|---|---|
+| `background` / `onBackground` | `#060D24` / `#FFFFFF` | App canvas background and primary text |
+| `surface` / `onSurface` | `#0D1942` / `#FFFFFF` | Grouped cards, panels, input surfaces |
+| `surfaceElevated` / `onSurfaceElevated` | `#111F46` / `#FFFFFF` | Elevated sticky headers, dialogs, bottom navigation bar |
+| `onSurfaceVariant` | `#94A3B8` | Muted metadata, subtitles, helper captions, inactive nav items |
+| `primary` / `onPrimary` | `#F59E0B` / `#060D24` | Amber-Gold primary CTAs, active tabs/selections, key highlights |
+| `primaryContainer` / `onPrimaryContainer` | `#2B2111` / `#F59E0B` | Active radio card highlights and warning/amber badges |
+| `secondary` / `onSecondary` | `#2563EB` / `#FFFFFF` | Cobalt Blue secondary controls |
+| `secondaryContainer` / `onSecondaryContainer` | `#13265A` / `#93C5FD` | Secondary highlights and chips |
+| `success` / `successContainer` / `onSuccessContainer` | `#10B981` / `#0B292F` / `#34D399` | `PRESENT`, `GRANTED`, completed indicators, verified status |
+| `error` / `errorContainer` / `onErrorContainer` | `#EF4444` / `#2E1528` / `#FCA5A5` | `REJECTED`, validation errors, outside-radius states, expired errors |
+| `info` / `infoContainer` / `onInfoContainer` | `#38BDF8` / `#0E2949` / `#7DD3FC` | Telemetry / informational pills |
+| `outline` / `outlineVariant` | `#24345D` / `#18254A` | 1px card/input borders and hairline dividers |
+
+### Typography (`AppTypography` — `Inter` Font Family + `FontFeature.tabularFigures()`)
+- Font assets bundled locally in `pubspec.yaml` (`Inter` Regular, Medium, SemiBold, Bold).
+- Scale: `timerLg` (`32px / w700`, `tnum` tabular figures for countdowns), `headlineLg` (`24px / w700`), `headlineMd` (`20px / w600`), `titleLg` (`18px / w600`), `titleMd` (`16px / w600`), `bodyLg` (`16px / w400`), `bodyMd` (`14px / w400`), `bodySm` (`13px / w400`, muted `#94A3B8`), `labelLg` (`14px / w600`), `labelMd` (`12px / w500`).
+
+### Spacing, Layout Grid, Radii & Motion (`AppSpacing`, `AppRadii`, `AppDurations`, `AppCurves`)
+- **Viewport target:** Mobile-first `390×844` baseline; tested against `360×800`, `375×812`, `390×844`, `430×932`.
+- **Spacing (`8px` grid):** `xs = 4`, `sm = 8`, `md = 16`, `lg = 24`, `xl = 32`, `xxl = 48`; `pageX = 16`.
+- **Radii:** `sm = 8`, `md = 12`, `lg = 16`, `xl = 20`, `full = 9999`.
+- **Motion (`P5` Alignment):** `stateChange = 120ms` (`Curves.easeOut`), `surfaceEnter = 220ms` (`Cubic(0.2, 0, 0, 1)`), `surfaceExit = 150ms` (`Cubic(0.3, 0, 1, 1)`). Design system rule: **avoid ambient/continuous pulsing loops**; animate meaningful state changes cleanly.
+
+### Shared Reusable Flutter Widgets Already Available (`lib/core/widgets/`)
+- `AppBottomNavBar` (`app_bottom_nav_bar.dart`): 2-tab footer (`Classes`, `Profile`).
+- `AppPrimaryButton` & `AppSecondaryButton` (`app_buttons.dart`): Amber-Gold primary & outlined dark-surface secondary buttons (`48px` / `44px` min height).
+- `AppGroupedCard` (`app_grouped_card.dart`), `AppStatusBadge` (`app_status_badge.dart`), `AppTextField` (`app_text_field.dart`), `NctuLogoMark` (`nctu_logo_mark.dart`), `AppErrorBanner` / `AppLoadingView` / `AppErrorStateView` (`state_feedback_views.dart`).
+
+### Design Documentation Note (Verified Gap)
+`classtrack_nctu_design_system.md` references separate `components/*.html` files, which **do not exist** in `stitch_classtrack_mobile_app_ui_ux_design/`. Instead, shared UI components are implemented inline across the 13 `*/code.html` files with `data-component-id` attributes.
+
+---
+
+## 2. Complete Mapping of All 13 Stitch Design Folders
+
+| # | Stitch Folder (`stitch_classtrack_mobile_app_ui_ux_design/...`) | Role(s) | Related Assignment Reqs | Current / Target Flutter Feature | Current Migration Status |
+|---|---|---|---|---|---|
+| 01 | `01_authentication/code.html` | Teacher & Student | `FR1`, `FR9`, `P5`, `P8` | `lib/features/authentication/` (`AuthenticationScreen`) | **Implemented** (`AnimatedContainer` tabs & role selector) |
+| 02 | `02_profile_identity/code.html` | Teacher & Student | `FR1`, `NFR3`, Report Student Name/ID visibility (`p. 2`) | `lib/features/profile_identity/` (`ProfileIdentityScreen`) | **Implemented UI** (`MockDevicePermissionsService` used instead of live OS status) |
+| 03 | `03_teacher_classes_home/code.html` | Teacher | `FR2`, `NFR4` | `lib/features/teacher_classes/` (`TeacherClassesHomeScreen`, `CreateClassDialog`) | **Implemented** |
+| 04 | `04_class_details/code.html` | Teacher | `FR2`, `FR3` (Launch entry) | `lib/features/class_details/` (`ClassDetailsScreen`, `ProjectorQrDialog`) | **Implemented UI** (`Launch Session` CTA needs wiring to `05`) |
+| 05 | `05_start_attendance_session/code.html` | Teacher | `FR3`, `FR6` | `lib/features/attendance/` (needs Start Session VM & View) | **Not implemented UI** (Models & `AttendanceRepository` exist) |
+| 06 | `06_quiz_editor/code.html` | Teacher | `FR5`, `P6` (if Cloud AI chosen) | `lib/features/quiz/` (needs Quiz Editor VM & View) | **Not implemented UI** (Models & `QuizRepository` exist) |
+| 07 | `07_live_attendance_dashboard/code.html` | Teacher | `FR7`, `FR8`, `NFR4` | `lib/features/attendance/` (needs Live Dashboard VM & View) | **Not implemented UI** (Firestore stream methods exist in repos) |
+| 08 | `08_student_classes_home/code.html` | Student | `FR2`, `FR4`, `FR5` | `lib/features/student_classes/` (NEW module needed) | **Not implemented** |
+| 09 | `09_qr_code_scanner/code.html` | Student | `FR2`, `P6` (ML Kit QR), `NFR3` | `lib/features/qr_scanner/` (NEW module needed) | **Not implemented** |
+| 10 | `10_mode_1_location_punch_in/code.html` | Student | `FR4`, `FR6`, `P5` (`AnimationController` ring + `AnimatedSwitcher`), `NFR3` | `lib/features/attendance/` (needs Punch-In VM & View) | **Not implemented UI** (`GeoPointData` Haversine & `AttendanceRepository` exist) |
+| 11 | `11_mode_2_location_quiz/code.html` | Student | `FR5`, `FR6`, `NFR2` | `lib/features/quiz/` (needs Location Quiz VM & View) | **Not implemented UI** (Models & repos exist) |
+| 12 | `12_quiz_result/code.html` | Student | `FR5`, `FR8` | `lib/features/quiz/` (needs Quiz Result View/VM) | **Not implemented UI** (`QuizSubmission` model exists) |
+| 13 | `13_error_edge_cases/code.html` | Teacher & Student | `NFR3`, `FR4`, `FR6`, `Task No.02` (`Q10`) | `lib/core/widgets/` + dedicated error state screens/routes | **Partially implemented** (basic `AppErrorStateView` exists; 6 OS/session cards missing) |
+
+---
+
+## 3. Detailed Specification per Stitch Folder
+
+### `01_authentication` (`01_authentication/code.html`)
+- **Purpose & Role:** Sign In / Sign Up & Role selection (`Student` / `Teacher`).
+- **UI Elements & Assets:** Inline SVG NCTU crest (`NctuLogoMark`), Sign In / Sign Up segmented toggle, Student / Teacher role selection cards, conditional `Full Name` & `Student ID` / `Staff ID` inputs on Sign Up, `Email` + `Password` (with visibility toggle) + `Forgot password?` action, footer (`Academic Term 2026/27`, `v2.4`).
+- **Dependencies:** `AuthenticationViewModel` -> routes Teacher to `TeacherWorkspaceShell` (`03`) and Student to Student Home (`08`, currently placeholder `Profile`).
+
+### `02_profile_identity` (`02_profile_identity/code.html`)
+- **Purpose & Role:** Shared user identity, NCTU Academic ID card (satisfies screenshot proof requirement), OS Permissions status (`Location Services`, `Camera Access` with `GRANTED` badge), `Sign Out` button, 2-tab bottom nav (`Classes`, `Profile`).
+- **UI Gap to Fix:** Bind `DevicePermissionsService` to live `geolocator`/`permission_handler` state instead of `MockDevicePermissionsService`.
+
+### `03_teacher_classes_home` (`03_teacher_classes_home/code.html`)
+- **Purpose & Role:** Teacher dashboard displaying teacher identity header (`Dr. Karim El-Sayed · Teacher · FAC-1042`), `My Classes`, `+ Create Class` button, class cards (e.g., `CS402` with live `01:18` countdown badge & `34 students`, `IT310`, `SE204`), `create-class-modal` (`Course Code`, `Course Name`, `Section`), and 2-tab bottom nav.
+- **Note:** Flutter implementation (`TeacherClassesHomeScreen`, `CreateClassDialog`) uses live Firestore data (`ClassRepository`) rather than hardcoded counts.
+
+### `04_class_details` (`04_class_details/code.html`)
+- **Purpose & Role:** Teacher class management screen showing `< Classes` back header, course banner (`CS402 · Mobile Programming II`), QR frame (`qr_flutter`), `Join Code: CT-8492` with `Copy`/`Copied` feedback, `Share` and `Projector` buttons, `Enrolled Students` roster, and sticky `Launch Session` CTA.
+- **Remaining Gap:** Connect `Launch Session` CTA to `05_start_attendance_session` route with `classId` / class details.
+
+### `05_start_attendance_session` (`05_start_attendance_session/code.html`)
+- **Purpose & Role:** Teacher configures and launches a **120-second (`02:00`)** attendance session.
+- **UI Elements & Interactions:**
+  - Back navigation to `CS402` (`04`).
+  - Two radio selection cards: **Mode 1 (Location Punch-In)** vs **Mode 2 (Location-Restricted Quiz)**.
+  - Conditional/visible `Edit Quiz` row (`Lecture 7 Quick Check · 5 of 5 questions ready`) linking to `06_quiz_editor`.
+  - Four radius option pills: `15m`, `25m`, `50m`, `100m`.
+  - GPS telemetry summary card: `Teacher GPS Accuracy ±4m · Ready` (replace mock with live `geolocator` position & accuracy) + duration display `120 seconds (02:00)`.
+  - Sticky `Start Session` CTA -> calls `AttendanceRepository.startSession(...)` -> navigates to `07_live_attendance_dashboard`.
+- **Edge Dependency:** Must handle GPS disabled or permission denied via `13_error_edge_cases` states before starting session.
+
+### `06_quiz_editor` (`06_quiz_editor/code.html`)
+- **Purpose & Role:** Teacher builds/edits the mandatory **5-question MCQ quiz** for Mode 2.
+- **UI Elements & Interactions:**
+  - Back to `Session Setup` (`05`), completion counter badge (`5/5 complete`).
+  - Horizontal Q1–Q5 stepper pills with green completion dot indicators.
+  - Multi-line Question prompt field + Options `A`, `B`, `C`, `D` inputs where tapping option letter marks `correctOptionIndex`.
+  - Sticky `Save Quiz` CTA (`QuizRepository.createQuizWithQuestions()` enforces `questions.length == 5`).
+- **Design Inconsistency / Decision Needed:** `06_quiz_editor/code.html` contains **no Cloud AI generation button**. If `P6` uses ML Kit QR scanning (`09`), `06` stays unmodified; if Cloud AI quiz generation is also added, extending `06` with a subtle button must preserve exact NCTU card/button styling and avoid direct API keys in client code.
+
+### `07_live_attendance_dashboard` (`07_live_attendance_dashboard/code.html`)
+- **Purpose & Role:** Real-time teacher monitor during & after session (`AttendanceRepository.watchSessionAttendanceRecords`, `QuizRepository.watchSessionQuizSubmissions`).
+- **UI Elements & Interactions:**
+  - Sticky elevated header: course badge (`CS402`), `SESSION ACTIVE`, `MODE 2 · 25m radius`, `01:18` tabular countdown (`AppTypography.timerLg`), live summary counters (`PRESENT 24 / REJECTED 3 / ABSENT 7`).
+  - Segmented tabs: `Attendance` and `Quiz Results`.
+  - `Attendance` list: student rows styled with `PRESENT`, `REJECTED Outside 25m`, `ABSENT`.
+  - `Quiz Results` panel: class average (`4.1 / 5 · 82%`), horizontal score distribution bars (`5/5`, `4/5`, `3/5`, `<=2/5`), and per-student score rows.
+- **Design vs Requirement Question:** Stitch shows `Quiz Results` inside the `SESSION ACTIVE` view; verify against assignment `FR8` rules whether live scores appear incrementally or require explicit confirmation.
+
+### `08_student_classes_home` (`08_student_classes_home/code.html`)
+- **Purpose & Role:** Main workspace `Classes` tab for Students.
+- **UI Elements & Interactions:**
+  - Identity header (`Tariq Mansour · Student · 20231408` — dynamic logged-in student, never hardcoded), title `Enrolled Classes`, `+ Join Class` trigger.
+  - Active session highlight card (`CS402`, `SESSION ACTIVE · 01:38`, mode & radius subtitle e.g. `Mode 1 · 25m`, CTA `Open Attendance Session` -> routes to `10` or `11` depending on session `mode`).
+  - Idle enrolled class cards (`IT310`, `SE204`) showing attendance metrics where available.
+  - Modal bottom sheet (`join-sheet`): two options — `Scan Class QR Code` (opens `09_qr_code_scanner`) and `Enter Join Code Manually` (`CT-XXXX` calling `EnrollmentRepository.joinClassByCode()`).
+  - 2-tab bottom nav (`Classes`, `Profile`).
+
+### `09_qr_code_scanner` (`09_qr_code_scanner/code.html`)
+- **Purpose & Role:** Student scans teacher's `CT-XXXX` QR code (`04` Projector/Detail view) to join a class.
+- **UI Elements & Interactions:**
+  - `Scan Class QR` header + flashlight toggle button (`flash_off` / `flash_on`).
+  - Dark camera viewfinder overlay with scanning reticle frame + `"On-device detection via Google ML Kit"` label (`P6`).
+  - Bottom detection confirmation card (`CODE DETECTED`, course title, `Join Code: CT-8492 · Section A`, `Join Class` primary CTA).
+- **Dependencies:** Requires `CAMERA` runtime permission (falling back to `13_error_edge_cases` Camera Denied state) and ML Kit barcode scanning plugin.
+
+### `10_mode_1_location_punch_in` (`10_mode_1_location_punch_in/code.html`)
+- **Purpose & Role:** Student completes Mode 1 GPS check-in within the 120-second session window.
+- **UI Elements & Animations (`P5` Target):**
+  - Header: `< Classes`, student identity (`Tariq Mansour · 20231408`), course code + `ACTIVE` pill.
+  - Centered **`176×176` circular SVG countdown ring** (`01:38`, `98 seconds remaining`) -> implement with explicit `AnimationController` + `Tween` + `vsync` + `dispose()` (`P5` explicit animation requirement!).
+  - Telemetry info rows: `Location: 18m away`, `Allowed Radius: 25m`, `GPS Accuracy: ±5m`.
+  - Interactive state transitions (`AnimatedSwitcher` recommended for 2nd `P5` implicit animation):
+    1. `default`: `PUNCH IN` Amber CTA.
+    2. `accepted`: `ACCEPTED · PRESENT` success card/state.
+    3. `rejected`: `OUTSIDE ALLOWED AREA` (`48m away`) error state.
+    4. `expired`: `SESSION EXPIRED` (`00:00`) error state.
+    5. `recorded`: `ALREADY RECORDED` locked state preventing duplicate submission (`FR6`).
+
+### `11_mode_2_location_quiz` (`11_mode_2_location_quiz/code.html`)
+- **Purpose & Role:** Student completes Mode 2 location-restricted 5-MCQ quiz within 120 seconds.
+- **UI Elements & Interactions:**
+  - Sticky header: `CS402 · Location Quiz`, live countdown (`01:24`), distance status pill (`18m / 25m · Inside area`), progress counter (`0 of 5 answered`).
+  - Vertical scrollable list of 5 MCQ cards (`1.`–`5.`, options `A.`–`D.`).
+  - Sticky footer `Submit Quiz & Attendance` primary CTA, **disabled until all `5 of 5` questions are answered**, verifying eligibility/expiry and navigating to `12_quiz_result`.
+- **Dependencies:** Must block/reject submission if outside allowed radius, session expires, already submitted, or GPS fails.
+
+### `12_quiz_result` (`12_quiz_result/code.html`)
+- **Purpose & Role:** Displays immediate Mode 2 quiz score & attendance verification outcome.
+- **UI Elements & Interactions:**
+  - `Quiz Result` header, large tabular score (`4 / 5`, `80%`), status badge (`PRESENT · VERIFIED`), metadata rows (`Distance: 18m away`, `Submitted: 14:02:41`).
+  - 5-item question review list (`check_circle` / `cancel` visual breakdown comparing selected vs correct options).
+  - `Return to Classes` button returning cleanly to `08_student_classes_home`.
+
+### `13_error_edge_cases` (`13_error_edge_cases/code.html`)
+- **Purpose & Role:** Standardized native mobile recovery states across all 6 failure scenarios (`NFR3`, `FR4`, `FR6`, `Task No.02 Q10`).
+- **6 Required States & Primary Recovery Actions:**
+  1. **GPS Off (`Location Services Disabled`)** -> `Enable Location` (opens OS location settings).
+  2. **GPS Denied (`Location Permission Denied`)** -> `Enable Location` (re-requests runtime permission).
+  3. **GPS Permanent (`Location Permission Required`)** -> `Open App Settings` (calls `openAppSettings()`).
+  4. **Camera Denied (`Camera Permission Denied`)** -> `Open App Settings`.
+  5. **No Internet (`No Internet Connection`)** -> `Retry`.
+  6. **Expired (`Session Expired`)** -> `Return to Classes`.

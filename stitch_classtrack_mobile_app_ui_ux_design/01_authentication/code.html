@@ -1,0 +1,250 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Authentication</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col justify-between px-page-x py-lg" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Brand Header -->
+    <header class="pt-md flex flex-col items-start gap-md">
+      <div class="flex items-center gap-sm">
+        <!-- Simple NCTU-inspired geometric mark -->
+        <svg width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true" class="shrink-0">
+          <rect width="36" height="36" rx="10" fill="#0D1942" stroke="#24345D" stroke-width="1.5"></rect>
+          <path d="M10 25V11L18 19L26 11V25" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path>
+          <circle cx="18" cy="11" r="2" fill="#2563EB"></circle>
+        </svg>
+        <div>
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-background">ClassTrack</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">New Cairo Technological University</p>
+        </div>
+      </div>
+
+      <!-- Sign In / Sign Up Switch -->
+      <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal" class="w-full mt-sm">
+        <div role="tablist" aria-label="Authentication mode" class="grid grid-cols-2 p-xs rounded-md bg-surface border border-outline-variant gap-xs">
+          <button role="tab" id="tab-signin" aria-selected="true" aria-controls="panel-signin" tabindex="0" onclick="switchAuthMode(&#39;signin&#39;)" class="min-h-[40px] px-md rounded-sm bg-surface-elevated text-primary font-label text-label-lg border border-outline transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Sign In</span>
+          </button>
+          <button role="tab" id="tab-signup" aria-selected="false" aria-controls="panel-signup" tabindex="-1" onclick="switchAuthMode(&#39;signup&#39;)" class="min-h-[40px] px-md rounded-sm text-on-surface-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-on-surface">
+            <span data-design-text-token="label-lg">Sign Up</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Form Body -->
+    <main class="flex-1 py-lg flex flex-col gap-md">
+      <!-- Role Selection (shown on Sign Up, optional quick context on Sign In) -->
+      <section aria-label="Role selection" class="flex flex-col gap-xs">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Academic Role</span>
+        <div role="radiogroup" aria-label="Select your role" class="grid grid-cols-2 gap-sm">
+          <button type="button" id="role-student" role="radio" aria-checked="true" onclick="selectRole(&#39;student&#39;)" class="flex items-center justify-center gap-xs min-h-[44px] px-md rounded-md bg-surface-elevated text-primary border border-primary font-label text-label-lg transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">school</span>
+            <span data-design-text-token="label-lg">Student</span>
+          </button>
+          <button type="button" id="role-teacher" role="radio" aria-checked="false" onclick="selectRole(&#39;teacher&#39;)" class="flex items-center justify-center gap-xs min-h-[44px] px-md rounded-md bg-surface text-on-surface-variant border border-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-on-surface">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">co_present</span>
+            <span data-design-text-token="label-lg">Teacher</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Sign Up Extra Fields -->
+      <div id="signup-fields" hidden class="flex flex-col gap-md">
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Full Name</span>
+          <input type="text" placeholder="Tariq Mansour" class="w-full min-h-[48px] px-md py-sm rounded-md bg-surface-elevated text-on-surface placeholder:text-on-surface-variant border border-outline font-body text-body-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+        </label>
+
+        <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="text" class="flex flex-col gap-xs w-full">
+          <span id="id-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Student ID</span>
+          <input id="id-input" type="text" inputmode="numeric" placeholder="20231408" class="w-full min-h-[48px] px-md py-sm rounded-md bg-surface-elevated text-on-surface placeholder:text-on-surface-variant border border-outline font-body text-body-lg tabular-nums focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+        </label>
+      </div>
+
+      <!-- Shared Email & Password -->
+      <label data-component-id="input-field-icon" data-component-type="input-field" data-component-variant="with-icon" class="flex flex-col gap-xs w-full">
+        <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">University Email</span>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant absolute left-md pointer-events-none" aria-hidden="true">mail</span>
+          <input type="email" placeholder="tariq.mansour@nctu.edu.eg" inputmode="email" class="w-full min-h-[48px] pl-2xl pr-md py-sm rounded-md bg-surface-elevated text-on-surface placeholder:text-on-surface-variant border border-outline font-body text-body-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+        </div>
+      </label>
+
+      <label data-component-id="input-field-text" data-component-type="input-field" data-component-variant="password" class="flex flex-col gap-xs w-full">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Password</span>
+          <a href="#reset" id="forgot-link" data-design-text-token="label-md" class="font-label text-label-md text-on-secondary-container hover:underline">Forgot password?</a>
+        </div>
+        <div class="relative flex items-center">
+          <span class="material-symbols-outlined text-[20px] text-on-surface-variant absolute left-md pointer-events-none" aria-hidden="true">lock</span>
+          <input type="password" autocomplete="current-password" placeholder="Enter your password" class="w-full min-h-[48px] pl-2xl pr-md py-sm rounded-md bg-surface-elevated text-on-surface placeholder:text-on-surface-variant border border-outline font-body text-body-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">
+        </div>
+      </label>
+
+      <button id="auth-submit-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full mt-sm inline-flex items-center justify-center gap-sm min-h-[48px] px-lg py-sm rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:opacity-90 active:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+        <span id="auth-submit-label" data-design-text-token="label-lg">Sign In to ClassTrack</span>
+      </button>
+    </main>
+
+    <!-- Footer Note -->
+    <footer class="pt-md border-t border-outline-variant flex items-center justify-between text-on-surface-variant">
+      <span data-design-text-token="body-sm" class="font-body text-body-sm">Academic Term 2026/27</span>
+      <span data-design-text-token="label-md" class="font-label text-label-md tabular-nums">v2.4</span>
+    </footer>
+  </div>
+
+  <script>
+    function switchAuthMode(mode) {
+      var isSignup = mode === 'signup';
+      var tabSignIn = document.getElementById('tab-signin');
+      var tabSignUp = document.getElementById('tab-signup');
+      var signupFields = document.getElementById('signup-fields');
+      var forgotLink = document.getElementById('forgot-link');
+      var submitLabel = document.getElementById('auth-submit-label');
+
+      tabSignIn.setAttribute('aria-selected', String(!isSignup));
+      tabSignUp.setAttribute('aria-selected', String(isSignup));
+
+      if (isSignup) {
+        tabSignUp.className = 'min-h-[40px] px-md rounded-sm bg-surface-elevated text-primary font-label text-label-lg border border-outline transition-colors duration-state-change ease-state-change';
+        tabSignIn.className = 'min-h-[40px] px-md rounded-sm text-on-surface-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-on-surface';
+        signupFields.hidden = false;
+        forgotLink.hidden = true;
+        submitLabel.textContent = 'Create Account';
+      } else {
+        tabSignIn.className = 'min-h-[40px] px-md rounded-sm bg-surface-elevated text-primary font-label text-label-lg border border-outline transition-colors duration-state-change ease-state-change';
+        tabSignUp.className = 'min-h-[40px] px-md rounded-sm text-on-surface-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-on-surface';
+        signupFields.hidden = true;
+        forgotLink.hidden = false;
+        submitLabel.textContent = 'Sign In to ClassTrack';
+      }
+    }
+
+    function selectRole(role) {
+      var isStudent = role === 'student';
+      var btnStudent = document.getElementById('role-student');
+      var btnTeacher = document.getElementById('role-teacher');
+      var idLabel = document.getElementById('id-label');
+      var idInput = document.getElementById('id-input');
+
+      btnStudent.setAttribute('aria-checked', String(isStudent));
+      btnTeacher.setAttribute('aria-checked', String(!isStudent));
+
+      var activeCls = 'flex items-center justify-center gap-xs min-h-[44px] px-md rounded-md bg-surface-elevated text-primary border border-primary font-label text-label-lg transition-colors duration-state-change ease-state-change';
+      var inactiveCls = 'flex items-center justify-center gap-xs min-h-[44px] px-md rounded-md bg-surface text-on-surface-variant border border-outline-variant font-label text-label-lg transition-colors duration-state-change ease-state-change hover:text-on-surface';
+
+      btnStudent.className = isStudent ? activeCls : inactiveCls;
+      btnTeacher.className = !isStudent ? activeCls : inactiveCls;
+
+      idLabel.textContent = isStudent ? 'Student ID' : 'Staff ID';
+      idInput.placeholder = isStudent ? '20231408' : 'FAC-1042';
+    }
+  </script>
+
+
+</body></html>

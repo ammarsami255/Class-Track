@@ -1,0 +1,211 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Mode 2: Location Quiz</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Persistent Sticky Header with Timer & GPS Status -->
+    <header class="sticky top-0 z-20 bg-surface-elevated border-b border-outline px-page-x py-md flex flex-col gap-xs">
+      <div class="flex items-center justify-between">
+        <div>
+          <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-on-background">CS402 · Location Quiz</h1>
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">Tariq Mansour · 20231408</p>
+        </div>
+        <span data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary tabular-nums">01:24</span>
+      </div>
+
+      <div class="flex items-center justify-between pt-xs border-t border-outline-variant">
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container tabular-nums">18m / 25m · Inside area</span>
+        <span id="quiz-progress" data-design-text-token="label-md" class="font-label text-label-md text-on-surface tabular-nums">0 of 5 answered</span>
+      </div>
+    </header>
+
+    <!-- Five MCQ Questions -->
+    <main class="flex-1 px-page-x py-lg flex flex-col gap-lg">
+      <!-- Question 1 -->
+      <section class="flex flex-col gap-sm" data-q="1">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-background">1. Which Android component persists UI state across configuration changes?</h2>
+        <div class="flex flex-col gap-xs">
+          <button type="button" onclick="pickOption(1, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">A. BroadcastReceiver</button>
+          <button type="button" onclick="pickOption(1, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">B. ViewModel</button>
+          <button type="button" onclick="pickOption(1, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">C. ContentProvider</button>
+          <button type="button" onclick="pickOption(1, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">D. IntentService</button>
+        </div>
+      </section>
+
+      <!-- Question 2 -->
+      <section class="flex flex-col gap-sm" data-q="2">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-background">2. Which layout composable arranges children vertically in Jetpack Compose?</h2>
+        <div class="flex flex-col gap-xs">
+          <button type="button" onclick="pickOption(2, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">A. Row</button>
+          <button type="button" onclick="pickOption(2, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">B. Box</button>
+          <button type="button" onclick="pickOption(2, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">C. Column</button>
+          <button type="button" onclick="pickOption(2, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">D. Surface</button>
+        </div>
+      </section>
+
+      <!-- Question 3 -->
+      <section class="flex flex-col gap-sm" data-q="3">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-background">3. What does Room use to define SQL queries in Kotlin?</h2>
+        <div class="flex flex-col gap-xs">
+          <button type="button" onclick="pickOption(3, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">A. DAO interface</button>
+          <button type="button" onclick="pickOption(3, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">B. Manifest XML</button>
+          <button type="button" onclick="pickOption(3, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">C. Gradle script</button>
+          <button type="button" onclick="pickOption(3, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">D. SharedPreferences</button>
+        </div>
+      </section>
+
+      <!-- Question 4 -->
+      <section class="flex flex-col gap-sm" data-q="4">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-background">4. Which coroutine builder returns a Deferred result?</h2>
+        <div class="flex flex-col gap-xs">
+          <button type="button" onclick="pickOption(4, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">A. launch</button>
+          <button type="button" onclick="pickOption(4, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">B. async</button>
+          <button type="button" onclick="pickOption(4, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">C. runBlocking</button>
+          <button type="button" onclick="pickOption(4, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">D. withContext</button>
+        </div>
+      </section>
+
+      <!-- Question 5 -->
+      <section class="flex flex-col gap-sm" data-q="5">
+        <h2 data-design-text-token="title-md" class="font-title text-title-md text-on-background">5. Which permission is required for precise GPS attendance checks?</h2>
+        <div class="flex flex-col gap-xs">
+          <button type="button" onclick="pickOption(5, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">A. ACCESS_FINE_LOCATION</button>
+          <button type="button" onclick="pickOption(5, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">B. ACCESS_NETWORK_STATE</button>
+          <button type="button" onclick="pickOption(5, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">C. READ_EXTERNAL_STORAGE</button>
+          <button type="button" onclick="pickOption(5, this)" class="w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md">D. BLUETOOTH_SCAN</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Submit Footer -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-elevated border-t border-outline px-page-x py-md z-20">
+      <button id="submit-quiz-btn" type="button" disabled onclick="window.location.href=&#39;../quiz-result/QuizResult.html&#39;" class="w-full inline-flex items-center justify-center min-h-[48px] px-lg rounded-md bg-primary text-on-primary font-label text-label-lg disabled:opacity-40 disabled:cursor-not-allowed transition-colors duration-state-change">
+        <span data-design-text-token="label-lg">Submit Quiz &amp; Attendance</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    var answered = {};
+    function pickOption(qNum, btn) {
+      var container = btn.parentElement;
+      var btns = container.querySelectorAll('button');
+      btns.forEach(function(b) {
+        b.className = 'w-full text-left px-md py-sm rounded-md bg-surface border border-outline-variant text-on-surface font-body text-body-md';
+      });
+      btn.className = 'w-full text-left px-md py-sm rounded-md bg-surface-elevated border border-primary text-primary font-label text-body-md';
+      answered[qNum] = true;
+
+      var count = Object.keys(answered).length;
+      document.getElementById('quiz-progress').textContent = count + ' of 5 answered';
+      document.getElementById('submit-quiz-btn').disabled = count < 5;
+    }
+  </script>
+
+
+</body></html>

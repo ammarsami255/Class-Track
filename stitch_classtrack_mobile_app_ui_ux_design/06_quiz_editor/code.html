@@ -1,0 +1,226 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ClassTrack — Quiz Editor</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#060D24',
+        'on-background': '#FFFFFF',
+        'surface': '#0D1942',
+        'on-surface': '#FFFFFF',
+        'surface-elevated': '#111F46',
+        'on-surface-elevated': '#FFFFFF',
+        'on-surface-variant': '#94A3B8',
+        'primary': '#F59E0B',
+        'on-primary': '#060D24',
+        'primary-container': '#2B2111',
+        'on-primary-container': '#F59E0B',
+        'secondary': '#2563EB',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#13265A',
+        'on-secondary-container': '#93C5FD',
+        'success': '#10B981',
+        'on-success': '#060D24',
+        'success-container': '#0B292F',
+        'on-success-container': '#34D399',
+        'error': '#EF4444',
+        'on-error': '#060D24',
+        'error-container': '#2E1528',
+        'on-error-container': '#FCA5A5',
+        'info': '#38BDF8',
+        'on-info': '#060D24',
+        'info-container': '#0E2949',
+        'on-info-container': '#7DD3FC',
+        'outline': '#24345D',
+        'outline-variant': '#18254A',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'xs': '4px',
+        'sm': '8px',
+        'md': '16px',
+        'lg': '24px',
+        'xl': '32px',
+        '2xl': '48px',
+        'page-x': '16px',
+        'page-y': '16px',
+      },
+      fontFamily: {
+        'timer': ['"Inter"', 'sans-serif'],
+        'headline': ['"Inter"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'timer-lg': ['32px', { lineHeight: '36px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.3px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.4px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-background text-on-background font-body antialiased">
+  <div class="min-h-[884px] w-full max-w-[390px] mx-auto flex flex-col pb-24" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Header -->
+    <header class="px-page-x pt-lg pb-md flex flex-col gap-sm border-b border-outline-variant">
+      <div class="flex items-center justify-between gap-sm">
+        <a href="../start-session/StartAttendanceSession.html" class="inline-flex items-center gap-xs text-on-surface-variant hover:text-on-surface">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+          <span data-design-text-token="label-lg" class="font-label text-label-lg">Session Setup</span>
+        </a>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-success-container tabular-nums">5/5 complete</span>
+      </div>
+      <div class="flex items-center justify-between">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-background">Quiz Editor</h1>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">CS402</span>
+      </div>
+    </header>
+
+    <main class="flex-1 px-page-x py-lg flex flex-col gap-lg">
+      <!-- Q1 to Q5 Stepper Navigation -->
+      <nav aria-label="Question navigation" class="grid grid-cols-5 gap-sm">
+        <button type="button" onclick="selectQuestion(1)" class="q-nav min-h-[44px] rounded-md bg-surface-elevated border border-primary text-primary font-label text-label-lg tabular-nums flex items-center justify-center gap-xs">
+          <span>Q1</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-label="Complete"></span>
+        </button>
+        <button type="button" onclick="selectQuestion(2)" class="q-nav min-h-[44px] rounded-md bg-surface border border-outline-variant text-on-surface font-label text-label-lg tabular-nums flex items-center justify-center gap-xs">
+          <span>Q2</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-label="Complete"></span>
+        </button>
+        <button type="button" onclick="selectQuestion(3)" class="q-nav min-h-[44px] rounded-md bg-surface border border-outline-variant text-on-surface font-label text-label-lg tabular-nums flex items-center justify-center gap-xs">
+          <span>Q3</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-label="Complete"></span>
+        </button>
+        <button type="button" onclick="selectQuestion(4)" class="q-nav min-h-[44px] rounded-md bg-surface border border-outline-variant text-on-surface font-label text-label-lg tabular-nums flex items-center justify-center gap-xs">
+          <span>Q4</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-label="Complete"></span>
+        </button>
+        <button type="button" onclick="selectQuestion(5)" class="q-nav min-h-[44px] rounded-md bg-surface border border-outline-variant text-on-surface font-label text-label-lg tabular-nums flex items-center justify-center gap-xs">
+          <span>Q5</span>
+          <span class="w-1.5 h-1.5 rounded-full bg-success" aria-label="Complete"></span>
+        </button>
+      </nav>
+
+      <!-- Question Prompt -->
+      <label class="flex flex-col gap-xs">
+        <span id="q-prompt-label" data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Question 1 Prompt</span>
+        <textarea id="q-prompt" rows="3" class="w-full p-md rounded-md bg-surface-elevated text-on-surface border border-outline font-body text-body-lg focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none">Which Android component is responsible for persisting UI-related data across configuration changes?</textarea>
+      </label>
+
+      <!-- Answer Options A-D -->
+      <section aria-label="Answer options" class="flex flex-col gap-sm">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Answer Options</span>
+          <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Tap letter to mark correct</span>
+        </div>
+
+        <div class="flex flex-col gap-sm" id="options-list">
+          <div class="flex items-center gap-sm">
+            <button type="button" onclick="markCorrect(0)" class="opt-letter w-11 h-12 rounded-md bg-surface border border-outline-variant text-on-surface-variant font-label text-label-lg shrink-0">A</button>
+            <input type="text" value="BroadcastReceiver" class="flex-1 min-h-[48px] px-md rounded-md bg-surface-elevated text-on-surface border border-outline font-body text-body-md focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </div>
+
+          <div class="flex items-center gap-sm">
+            <button type="button" onclick="markCorrect(1)" class="opt-letter w-11 h-12 rounded-md bg-success-container border border-success text-on-success-container font-label text-label-lg shrink-0" aria-label="B (Correct answer)">B</button>
+            <input type="text" value="ViewModel" class="flex-1 min-h-[48px] px-md rounded-md bg-surface-elevated text-on-surface border border-success font-body text-body-md focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </div>
+
+          <div class="flex items-center gap-sm">
+            <button type="button" onclick="markCorrect(2)" class="opt-letter w-11 h-12 rounded-md bg-surface border border-outline-variant text-on-surface-variant font-label text-label-lg shrink-0">C</button>
+            <input type="text" value="ContentProvider" class="flex-1 min-h-[48px] px-md rounded-md bg-surface-elevated text-on-surface border border-outline font-body text-body-md focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </div>
+
+          <div class="flex items-center gap-sm">
+            <button type="button" onclick="markCorrect(3)" class="opt-letter w-11 h-12 rounded-md bg-surface border border-outline-variant text-on-surface-variant font-label text-label-lg shrink-0">D</button>
+            <input type="text" value="IntentService" class="flex-1 min-h-[48px] px-md rounded-md bg-surface-elevated text-on-surface border border-outline font-body text-body-md focus:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Save Footer -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-surface-elevated border-t border-outline px-page-x py-md z-20">
+      <a href="../start-session/StartAttendanceSession.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-sm min-h-[48px] px-lg py-sm rounded-md bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change">
+        <span data-design-text-token="label-lg">Save Quiz</span>
+      </a>
+    </footer>
+  </div>
+
+  <script>
+    function selectQuestion(num) {
+      var navBtns = document.querySelectorAll('.q-nav');
+      navBtns.forEach(function(b, idx) {
+        if (idx + 1 === num) {
+          b.className = 'q-nav min-h-[44px] rounded-md bg-surface-elevated border border-primary text-primary font-label text-label-lg tabular-nums flex items-center justify-center gap-xs';
+        } else {
+          b.className = 'q-nav min-h-[44px] rounded-md bg-surface border border-outline-variant text-on-surface font-label text-label-lg tabular-nums flex items-center justify-center gap-xs';
+        }
+      });
+      document.getElementById('q-prompt-label').textContent = 'Question ' + num + ' Prompt';
+    }
+
+    function markCorrect(index) {
+      var rows = document.getElementById('options-list').children;
+      for (var i = 0; i < rows.length; i++) {
+        var btn = rows[i].querySelector('button');
+        var inp = rows[i].querySelector('input');
+        if (i === index) {
+          btn.className = 'opt-letter w-11 h-12 rounded-md bg-success-container border border-success text-on-success-container font-label text-label-lg shrink-0';
+          inp.className = 'flex-1 min-h-[48px] px-md rounded-md bg-surface-elevated text-on-surface border border-success font-body text-body-md focus:border-primary focus:outline-none';
+        } else {
+          btn.className = 'opt-letter w-11 h-12 rounded-md bg-surface border border-outline-variant text-on-surface-variant font-label text-label-lg shrink-0';
+          inp.className = 'flex-1 min-h-[48px] px-md rounded-md bg-surface-elevated text-on-surface border border-outline font-body text-body-md focus:border-primary focus:outline-none';
+        }
+      }
+    }
+  </script>
+
+
+</body></html>

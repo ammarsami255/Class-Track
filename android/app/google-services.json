@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "110113215030",
+    "project_id": "class-track-13e3a",
+    "storage_bucket": "class-track-13e3a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:110113215030:android:1e180a403e03eb67ab3e97",
+        "android_client_info": {
+          "package_name": "edu.nctu.classtrack"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "110113215030-7ek8ab57u94vc28o1q9ulfin1u9vejgh.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAdhPnKOC84UqCmEuRUhP4m82dseXoQvFA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "110113215030-7ek8ab57u94vc28o1q9ulfin1u9vejgh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

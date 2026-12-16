@@ -1,0 +1,334 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userPath(uid) {
+      return /databases/$(database)/documents/users/$(uid);
+    }
+
+    function hasUserProfile() {
+      return isSignedIn() && exists(userPath(request.auth.uid));
+    }
+
+    function userRole() {
+      return get(userPath(request.auth.uid)).data.role;
+    }
+
+    function isTeacher() {
+      return hasUserProfile() && userRole() == 'teacher';
+    }
+
+    function isStudent() {
+      return hasUserProfile() && userRole() == 'student';
+    }
+
+    function classPath(classId) {
+      return /databases/$(database)/documents/classes/$(classId);
+    }
+
+    function isClassTeacher(classId) {
+      return isTeacher()
+        && exists(classPath(classId))
+        && get(classPath(classId)).data.teacherId == request.auth.uid;
+    }
+
+    function enrollmentPath(classId, uid) {
+      return /databases/$(database)/documents/enrollments/$(classId + '_' + uid);
+    }
+
+    function isActiveEnrolledStudent(classId) {
+      return isStudent()
+        && exists(enrollmentPath(classId, request.auth.uid))
+        && get(enrollmentPath(classId, request.auth.uid)).data.status == 'active';
+    }
+
+    function sessionPath(sessionId) {
+      return /databases/$(database)/documents/attendance_sessions/$(sessionId);
+    }
+
+    // -------------------------------------------------------------------------
+    // users/{uid}
+    // Private profile & academic identity. Role cannot be changed after creation.
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow get: if isSignedIn() && request.auth.uid == uid;
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasAll([
+          'uid', 'fullName', 'email', 'role', 'academicId', 'createdAt'
+        ])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role in ['student', 'teacher']
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() >= 2
+        && request.resource.data.email is string
+        && request.resource.data.academicId is string
+        && request.resource.data.academicId.size() >= 2
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.createdAt == resource.data.createdAt;
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // classes/{classId}
+    // Teachers manage their own classes. Enrolled students may get class docs.
+    // Students joining in an atomic batch may only increment enrolledCount by 1
+    // alongside creating their deterministic enrollment document.
+    // -------------------------------------------------------------------------
+    match /classes/{classId} {
+      allow get: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid
+        || isActiveEnrolledStudent(classId)
+      );
+
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isTeacher()
+        && request.resource.data.classId == classId
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.courseCode is string
+        && request.resource.data.courseCode.size() >= 2
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.joinCode is string
+        && request.resource.data.joinCode.size() >= 4
+        && request.resource.data.enrolledCount == 0
+        && request.resource.data.isActive == true
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if (
+        isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && request.resource.data.classId == resource.data.classId
+        && request.resource.data.teacherId == resource.data.teacherId
+        && request.resource.data.createdAt == resource.data.createdAt
+      ) || (
+        isStudent()
+        && resource.data.isActive == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['enrolledCount'])
+        && request.resource.data.enrolledCount == resource.data.enrolledCount + 1
+        && !exists(enrollmentPath(classId, request.auth.uid))
+        && existsAfter(enrollmentPath(classId, request.auth.uid))
+      );
+
+      allow delete: if isTeacher() && resource.data.teacherId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // join_codes/{joinCode}
+    // Exact joinCode document get for joining a class; listing is denied.
+    // -------------------------------------------------------------------------
+    match /join_codes/{joinCode} {
+      allow get: if isSignedIn();
+      allow list: if false;
+
+      allow create: if isTeacher()
+        && request.resource.data.joinCode == joinCode
+        && request.resource.data.teacherId == request.auth.uid
+        && existsAfter(classPath(request.resource.data.classId))
+        && getAfter(classPath(request.resource.data.classId)).data.teacherId == request.auth.uid
+        && getAfter(classPath(request.resource.data.classId)).data.joinCode == joinCode;
+
+      allow update, delete: if isTeacher()
+        && resource.data.teacherId == request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // enrollments/{enrollmentId}
+    // Deterministic ID: {classId}_{studentId}.
+    // Validates exact active joinCode on classes/{classId} and prevents duplicates.
+    // -------------------------------------------------------------------------
+    match /enrollments/{enrollmentId} {
+      allow get: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.teacherId == request.auth.uid
+        || isClassTeacher(resource.data.classId)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.teacherId == request.auth.uid
+      );
+
+      allow create: if isStudent()
+        && enrollmentId == (request.resource.data.classId + '_' + request.auth.uid)
+        && request.resource.data.enrollmentId == enrollmentId
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.resource.data.enrolledAt == request.time
+        && !exists(enrollmentPath(request.resource.data.classId, request.auth.uid))
+        && exists(classPath(request.resource.data.classId))
+        && get(classPath(request.resource.data.classId)).data.isActive == true
+        && get(classPath(request.resource.data.classId)).data.joinCode == request.resource.data.joinCode
+        && request.resource.data.teacherId == get(classPath(request.resource.data.classId)).data.teacherId;
+
+      allow update, delete: if isTeacher() && isClassTeacher(resource.data.classId);
+    }
+
+    // -------------------------------------------------------------------------
+    // attendance_sessions/{sessionId}
+    // Class teacher creates/updates and lists; enrolled students can get by ID.
+    // -------------------------------------------------------------------------
+    match /attendance_sessions/{sessionId} {
+      allow get: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid
+        || isActiveEnrolledStudent(resource.data.classId)
+      );
+
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isTeacher()
+        && request.resource.data.sessionId == sessionId
+        && request.resource.data.teacherId == request.auth.uid
+        && isClassTeacher(request.resource.data.classId)
+        && request.resource.data.mode in ['location_punch_in', 'location_restricted_quiz']
+        && request.resource.data.status == 'active'
+        && request.resource.data.allowedRadius is number
+        && request.resource.data.allowedRadius > 0
+        && request.resource.data.startTime == request.time
+        && request.resource.data.expiryTime is timestamp
+        && request.resource.data.expiryTime > request.time;
+
+      allow update, delete: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && isClassTeacher(resource.data.classId);
+    }
+
+    // -------------------------------------------------------------------------
+    // attendance_records/{recordId}
+    // Deterministic ID: {sessionId}_{studentId}.
+    // Enforces single record per student per session, enrollment, active &
+    // unexpired session, and teacher-only access to the full class list.
+    // -------------------------------------------------------------------------
+    match /attendance_records/{recordId} {
+      allow get: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.teacherId == request.auth.uid
+        || isClassTeacher(resource.data.classId)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.teacherId == request.auth.uid
+      );
+
+      allow create: if isStudent()
+        && recordId == (request.resource.data.sessionId + '_' + request.auth.uid)
+        && request.resource.data.recordId == recordId
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.timestamp == request.time
+        && request.resource.data.status in ['present', 'rejected']
+        && request.resource.data.distance is number
+        && request.resource.data.distance >= 0
+        && !exists(/databases/$(database)/documents/attendance_records/$(recordId))
+        && isActiveEnrolledStudent(request.resource.data.classId)
+        && exists(sessionPath(request.resource.data.sessionId))
+        && get(sessionPath(request.resource.data.sessionId)).data.classId == request.resource.data.classId
+        && get(sessionPath(request.resource.data.sessionId)).data.teacherId == request.resource.data.teacherId
+        && get(sessionPath(request.resource.data.sessionId)).data.status == 'active'
+        && request.time <= get(sessionPath(request.resource.data.sessionId)).data.expiryTime
+        && (
+          request.resource.data.status != 'present'
+          || request.resource.data.distance <= get(sessionPath(request.resource.data.sessionId)).data.allowedRadius
+        );
+
+      allow update: if isTeacher() && isClassTeacher(resource.data.classId);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // quizzes/{quizId} and quizzes/{quizId}/questions/{questionId}
+    // Supports 5-question quizzes linked to location_restricted_quiz sessions.
+    // -------------------------------------------------------------------------
+    match /quizzes/{quizId} {
+      allow get: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid
+        || isActiveEnrolledStudent(resource.data.classId)
+      );
+
+      allow list: if isSignedIn() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isTeacher()
+        && request.resource.data.quizId == quizId
+        && request.resource.data.teacherId == request.auth.uid
+        && isClassTeacher(request.resource.data.classId)
+        && request.resource.data.questionCount == 5
+        && request.resource.data.createdAt == request.time;
+
+      allow update, delete: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && isClassTeacher(resource.data.classId);
+
+      match /questions/{questionId} {
+        allow read: if isSignedIn() && (
+          get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherId == request.auth.uid
+          || isActiveEnrolledStudent(
+            get(/databases/$(database)/documents/quizzes/$(quizId)).data.classId
+          )
+        );
+
+        allow create: if isTeacher()
+          && existsAfter(/databases/$(database)/documents/quizzes/$(quizId))
+          && getAfter(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherId == request.auth.uid;
+
+        allow update, delete: if isTeacher()
+          && exists(/databases/$(database)/documents/quizzes/$(quizId))
+          && get(/databases/$(database)/documents/quizzes/$(quizId)).data.teacherId == request.auth.uid;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // quiz_submissions/{submissionId}
+    // Deterministic ID: {sessionId}_{studentId}.
+    // Immutable 5-question submission per student per session.
+    // Only the submitting student or class teacher can read.
+    // -------------------------------------------------------------------------
+    match /quiz_submissions/{submissionId} {
+      allow get: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.teacherId == request.auth.uid
+        || isClassTeacher(resource.data.classId)
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.studentId == request.auth.uid
+        || resource.data.teacherId == request.auth.uid
+      );
+
+      allow create: if isStudent()
+        && submissionId == (request.resource.data.sessionId + '_' + request.auth.uid)
+        && request.resource.data.submissionId == submissionId
+        && request.resource.data.studentId == request.auth.uid
+        && request.resource.data.submittedAt == request.time
+        && request.resource.data.answers is list
+        && request.resource.data.answers.size() == 5
+        && request.resource.data.totalQuestions == 5
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= 5
+        && !exists(/databases/$(database)/documents/quiz_submissions/$(submissionId))
+        && isActiveEnrolledStudent(request.resource.data.classId)
+        && exists(sessionPath(request.resource.data.sessionId))
+        && get(sessionPath(request.resource.data.sessionId)).data.classId == request.resource.data.classId
+        && get(sessionPath(request.resource.data.sessionId)).data.teacherId == request.resource.data.teacherId
+        && get(sessionPath(request.resource.data.sessionId)).data.mode == 'location_restricted_quiz'
+        && get(sessionPath(request.resource.data.sessionId)).data.status == 'active'
+        && request.time <= get(sessionPath(request.resource.data.sessionId)).data.expiryTime;
+
+      allow update, delete: if false;
+    }
+  }
+}
