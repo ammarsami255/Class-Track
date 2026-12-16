@@ -31,6 +31,7 @@ import '../../features/quiz/repositories/mock_quiz_repository.dart';
 import '../../features/quiz/repositories/quiz_repository.dart';
 import '../../features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import '../../features/quiz/viewmodels/quiz_editor_viewmodel.dart';
+import '../../features/student_classes/viewmodels/student_classes_viewmodel.dart';
 import '../../features/teacher_classes/repositories/class_repository.dart';
 import '../../features/teacher_classes/repositories/firestore_class_repository.dart';
 import '../../features/teacher_classes/repositories/mock_class_repository.dart';
@@ -173,6 +174,13 @@ abstract final class AppProviders {
       ),
       ChangeNotifierProvider<TeacherClassesViewModel>(
         create: (_) => TeacherClassesViewModel(classRepository),
+      ),
+      ChangeNotifierProvider<StudentClassesViewModel>(
+        create: (_) => StudentClassesViewModel(
+          enrollmentRepository,
+          classRepository,
+          attendanceRepository,
+        ),
       ),
       ChangeNotifierProvider<ClassDetailsViewModel>(
         create: (_) =>

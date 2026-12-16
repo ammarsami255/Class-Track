@@ -63,6 +63,17 @@ class FirestoreEnrollmentRepository implements EnrollmentRepository {
 
   @override
   Future<List<String>> fetchStudentEnrolledClassIds(String studentId) async {
+    final List<EnrolledStudent> enrollments =
+        await fetchStudentEnrollments(studentId);
+    return enrollments
+        .map((EnrolledStudent item) => item.classId)
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<EnrolledStudent>> fetchStudentEnrollments(
+    String studentId,
+  ) async {
     final QuerySnapshot<Map<String, dynamic>> snapshot = await _enrollments
         .where('studentId', isEqualTo: studentId)
         .where('status', isEqualTo: EnrollmentStatus.active.name)
@@ -72,10 +83,28 @@ class FirestoreEnrollmentRepository implements EnrollmentRepository {
     return snapshot.docs
         .map(
           (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
-              doc.data()['classId'] as String? ?? '',
+              EnrolledStudent.fromMap(doc.data(), documentId: doc.id),
         )
-        .where((String id) => id.isNotEmpty)
+        .where((EnrolledStudent item) => item.classId.isNotEmpty)
         .toList(growable: false);
+  }
+
+  @override
+  Stream<List<EnrolledStudent>> watchStudentEnrollments(String studentId) {
+    return _enrollments
+        .where('studentId', isEqualTo: studentId)
+        .where('status', isEqualTo: EnrollmentStatus.active.name)
+        .orderBy('enrolledAt', descending: true)
+        .snapshots()
+        .map((QuerySnapshot<Map<String, dynamic>> snapshot) {
+          return snapshot.docs
+              .map(
+                (QueryDocumentSnapshot<Map<String, dynamic>> doc) =>
+                    EnrolledStudent.fromMap(doc.data(), documentId: doc.id),
+              )
+              .where((EnrolledStudent item) => item.classId.isNotEmpty)
+              .toList(growable: false);
+        });
   }
 
   @override
@@ -102,14 +131,15 @@ class FirestoreEnrollmentRepository implements EnrollmentRepository {
       throw StateError('This class is not accepting enrollments.');
     }
 
+    final List<String> enrolledIds =
+        await fetchStudentEnrolledClassIds(student.uid);
+    if (enrolledIds.contains(classId)) {
+      throw StateError('You are already enrolled in this class.');
+    }
+
     final String enrollmentId = '${classId}_${student.uid}';
     final DocumentReference<Map<String, dynamic>> enrollmentRef =
         _enrollments.doc(enrollmentId);
-    final DocumentSnapshot<Map<String, dynamic>> existing =
-        await enrollmentRef.get();
-    if (existing.exists) {
-      throw StateError('You are already enrolled in this class.');
-    }
 
     final WriteBatch batch = _firestore.batch();
     batch.set(enrollmentRef, <String, dynamic>{

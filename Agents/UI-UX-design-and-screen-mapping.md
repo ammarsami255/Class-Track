@@ -60,7 +60,7 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 | 05 | `05_start_attendance_session/code.html` | Teacher | `FR3`, `FR6`, `P5` (`AnimatedSwitcher` + `AnimatedContainer`) | `lib/features/attendance/` (`StartSessionScreen`, `StartSessionViewModel`, `LocationService`) | **Implemented** (Confirmation dialog shown on start until `07` is built) |
 | 06 | `06_quiz_editor/code.html` | Teacher | `FR5`, `P6` (if Cloud AI chosen) | `lib/features/quiz/` (`QuizEditorScreen`, `QuizEditorViewModel`, `QuizDraft`) | **Implemented** (`Q1`–`Q5` stepper & `5/5` save complete) |
 | 07 | `07_live_attendance_dashboard/code.html` | Teacher | `FR7`, `FR8`, `NFR4` | `lib/features/attendance/` (needs Live Dashboard VM & View) | **Not implemented UI** (Firestore stream methods exist in repos) |
-| 08 | `08_student_classes_home/code.html` | Student | `FR2`, `FR4`, `FR5` | `lib/features/student_classes/` (NEW module needed) | **Not implemented** |
+| 08 | `08_student_classes_home/code.html` | Student | `FR2`, `FR4`, `FR5` | `lib/features/student_classes/` (`StudentClassesHomeScreen`, `StudentClassesViewModel`, `JoinClassBottomSheet`, `StudentWorkspaceShell`) | **Implemented** (Mode 2 launches `11`->`12`; `09`/`10` awaiting implementation) |
 | 09 | `09_qr_code_scanner/code.html` | Student | `FR2`, `P6` (ML Kit QR), `NFR3` | `lib/features/qr_scanner/` (NEW module needed) | **Not implemented** |
 | 10 | `10_mode_1_location_punch_in/code.html` | Student | `FR4`, `FR6`, `P5` (`AnimationController` ring + `AnimatedSwitcher`), `NFR3` | `lib/features/attendance/` (needs Punch-In VM & View) | **Not implemented UI** (`GeoPointData` Haversine & `AttendanceRepository` exist) |
 | 11 | `11_mode_2_location_quiz/code.html` | Student | `FR5`, `FR6`, `NFR2` | `lib/features/quiz/` (needs Location Quiz VM & View) | **Not implemented UI** (Models & repos exist) |
@@ -74,7 +74,7 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
 ### `01_authentication` (`01_authentication/code.html`)
 - **Purpose & Role:** Sign In / Sign Up & Role selection (`Student` / `Teacher`).
 - **UI Elements & Assets:** Inline SVG NCTU crest (`NctuLogoMark`), Sign In / Sign Up segmented toggle, Student / Teacher role selection cards, conditional `Full Name` & `Student ID` / `Staff ID` inputs on Sign Up, `Email` + `Password` (with visibility toggle) + `Forgot password?` action, footer (`Academic Term 2026/27`, `v2.4`).
-- **Dependencies:** `AuthenticationViewModel` -> routes Teacher to `TeacherWorkspaceShell` (`03`) and Student to Student Home (`08`, currently placeholder `Profile`).
+- **Dependencies:** `AuthenticationViewModel` -> routes Teacher to `TeacherWorkspaceShell` (`03`) and Student to `StudentWorkspaceShell` (`08`).
 
 ### `02_profile_identity` (`02_profile_identity/code.html`)
 - **Purpose & Role:** Shared user identity, NCTU Academic ID card (satisfies screenshot proof requirement), OS Permissions status (`Location Services`, `Camera Access` with `GRANTED` badge), `Sign Out` button, 2-tab bottom nav (`Classes`, `Profile`).
@@ -117,13 +117,13 @@ Verified implemented in `lib/core/theme/` (`app_colors.dart`, `app_typography.da
   - `Quiz Results` panel: honors `FR8` by locking full score breakdown until session closes/expires (with `End Session & View Results` CTA and live submission count), then displaying Class Average card, 4-row Score Distribution (`5/5`, `4/5`, `3/5`, `<=2/5` for 5-pt quizzes or percentage tiers for dynamic-mark quizzes), pending manual essay note if applicable, and per-student scores.
 
 ### `08_student_classes_home` (`08_student_classes_home/code.html`)
-- **Purpose & Role:** Main workspace `Classes` tab for Students.
+- **Purpose & Role:** Main workspace `Classes` tab for Students (`StudentClassesHomeScreen`, `StudentClassesViewModel`, `JoinClassBottomSheet`, and `StudentWorkspaceShell`).
 - **UI Elements & Interactions:**
-  - Identity header (`Tariq Mansour · Student · 20231408` — dynamic logged-in student, never hardcoded), title `Enrolled Classes`, `+ Join Class` trigger.
-  - Active session highlight card (`CS402`, `SESSION ACTIVE · 01:38`, mode & radius subtitle e.g. `Mode 1 · 25m`, CTA `Open Attendance Session` -> routes to `10` or `11` depending on session `mode`).
-  - Idle enrolled class cards (`IT310`, `SE204`) showing attendance metrics where available.
-  - Modal bottom sheet (`join-sheet`): two options — `Scan Class QR Code` (opens `09_qr_code_scanner`) and `Enter Join Code Manually` (`CT-XXXX` calling `EnrollmentRepository.joinClassByCode()`).
-  - 2-tab bottom nav (`Classes`, `Profile`).
+  - Identity header (`student.fullIdentityLine`, dynamic logged-in student), title `Enrolled Classes`, Cobalt-Blue `+ Join Class` trigger (`AppColors.secondary`).
+  - Active session highlight card (`courseCode · courseName`, instructor & section, green dot `SESSION ACTIVE · MM:SS` live countdown, `Mode 1|2 · Xm` metadata, CTA `Open Attendance Session` -> routes Mode 2 to `11_mode_2_location_quiz` and reserves Mode 1 for `10`).
+  - Idle enrolled class cards showing `No active session` and dynamic `enrollment.attendanceLabel` (`X% attendance`).
+  - Modal bottom sheet (`JoinClassBottomSheet`): `Scan Class QR Code` (ready for `09_qr_code_scanner`) and `Enter Join Code Manually` (`CT-XXXX` calling `EnrollmentRepository.joinClassByCode()` with `AnimatedSwitcher` and keyboard-safe scroll padding).
+  - 2-tab bottom nav (`Classes`, `Profile`) inside persistent `StudentWorkspaceShell`.
 
 ### `09_qr_code_scanner` (`09_qr_code_scanner/code.html`)
 - **Purpose & Role:** Student scans teacher's `CT-XXXX` QR code (`04` Projector/Detail view) to join a class.

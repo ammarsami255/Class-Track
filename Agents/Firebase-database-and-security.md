@@ -101,7 +101,8 @@ users/{uid} (teacher | student)
 | `FirestoreClassRepository` | `watchClassById(classId)` | Stream | `_classes.doc(classId).snapshots()` |
 | `FirestoreClassRepository` | `findClassByJoinCode(code)` | Get | `_joinCodes.doc(normalizedCode).get()` |
 | `FirestoreEnrollmentRepository` | `watchClassEnrollments(classId, teacherId)` | Stream | `_enrollments.where('classId', ==).where('teacherId', ==).where('status', == 'active').orderBy('enrolledAt', descending: true)` |
-| `FirestoreEnrollmentRepository` | `fetchStudentEnrolledClassIds(studentId)` | Get | `_enrollments.where('studentId', ==).where('status', == 'active').orderBy('enrolledAt', descending: true)` |
+| `FirestoreEnrollmentRepository` | `fetchStudentEnrollments(studentId)` / `watchStudentEnrollments(studentId)` | Get / Stream | `_enrollments.where('studentId', ==).where('status', == 'active').orderBy('enrolledAt', descending: true)` |
+| `FirestoreEnrollmentRepository` | `fetchStudentEnrolledClassIds(studentId)` | Get | Delegates to `fetchStudentEnrollments(studentId)` |
 | `FirestoreAttendanceRepository` | `watchSession(sessionId)` | Stream | `_sessions.doc(sessionId).snapshots()` |
 | `FirestoreAttendanceRepository` | `watchSessionAttendanceRecords(sessionId, teacherId)` | Stream | `_records.where('sessionId', ==).where('teacherId', ==).orderBy('timestamp', descending: true)` |
 | `FirestoreQuizRepository` | `fetchQuizQuestions(quizId)` | Get | `_quizzes.doc(quizId).collection('questions').orderBy('order').get()` |
@@ -110,10 +111,8 @@ users/{uid} (teacher | student)
 ### Composite Indexes (`firestore.indexes.json` — Verified 8 Indexes Deployed)
 All 8 composite indexes declared in `firestore.indexes.json` were verified deployed on `class-track-13e3a` via `firebase firestore:indexes --project class-track-13e3a` (supporting the `classes`, `enrollments`, `attendance_sessions`, `attendance_records`, and `quiz_submissions` ordered queries above).
 
-### Query Gap for Future Feature `08_student_classes_home` (`PROPOSED`)
-Currently `EnrollmentRepository` only provides `Future<List<String>> fetchStudentEnrolledClassIds(studentId)` (`lib/features/class_details/repositories/enrollment_repository.dart`). For live active-session updates on Student Home (`08`), **`PROPOSED`** additions to `EnrollmentRepository` / `ClassRepository` include:
-- `Stream<List<String>> watchStudentEnrolledClassIds(String studentId)` (using existing `(studentId, status, enrolledAt)` index), and/or
-- Watching `classes` docs matching enrolled `classId`s (`watchClassById`) so active session banners (`activeSessionId`, `activeSessionExpiry`) appear in real time.
+### Student Home Queries Implemented for Feature `08_student_classes_home` (Verified Local Code + Rules Compatibility)
+`EnrollmentRepository` (`lib/features/class_details/repositories/enrollment_repository.dart`) now provides `fetchStudentEnrollments(studentId)` and `watchStudentEnrollments(studentId)` using the already-deployed `(studentId, status, enrolledAt)` composite index, while `StudentClassesViewModel` watches each enrolled `classes/{classId}` (`ClassRepository.watchClassById`) and active `attendance_sessions/{sessionId}` (`AttendanceRepository.watchSession`) via allowed single-document `get` streams so active session banners (`SESSION ACTIVE · MM:SS`, `Mode 1|2 · Xm`) update in real time. Additionally, `FirestoreEnrollmentRepository.joinClassByCode()` checks prior enrollment via `fetchStudentEnrolledClassIds(student.uid)` instead of reading a non-existent `enrollments/{classId}_{uid}` doc directly (which avoids `resource.data` null-evaluation denials under `firestore.rules` `allow get`).
 
 ---
 

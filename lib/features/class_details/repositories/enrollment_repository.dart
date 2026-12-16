@@ -15,6 +15,10 @@ abstract interface class EnrollmentRepository {
 
   Future<List<String>> fetchStudentEnrolledClassIds(String studentId);
 
+  Future<List<EnrolledStudent>> fetchStudentEnrollments(String studentId);
+
+  Stream<List<EnrolledStudent>> watchStudentEnrollments(String studentId);
+
   Future<EnrolledStudent> joinClassByCode({
     required AuthUser student,
     required String joinCode,

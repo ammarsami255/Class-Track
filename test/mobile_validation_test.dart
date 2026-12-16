@@ -136,7 +136,16 @@ void main() {
       await tester.tap(find.text('Create Account'));
       await tester.pumpAndSettle();
 
-      // Lands on Profile & Identity showing custom student info
+      // Lands on Student Classes Home inside StudentWorkspaceShell showing custom student info
+      expect(find.text('Enrolled Classes'), findsOneWidget);
+      expect(find.text('Mariam Nabil · Student · 20241877'), findsOneWidget);
+      expect(find.text('No enrolled classes yet'), findsOneWidget);
+
+      // Switch to Profile tab inside StudentWorkspaceShell
+      await tester.tap(find.text('Profile'));
+      await tester.pumpAndSettle();
+
+      // Verifies dynamic student identity on Profile & Identity
       expect(find.text('Profile'), findsWidgets);
       expect(find.text('Mariam Nabil'), findsNWidgets(2));
       expect(find.text('Student · 20241877'), findsOneWidget);

@@ -19,7 +19,7 @@ lib/
 ├── app/
 │   ├── app.dart                                   # ClassTrackApp (MultiProvider + MaterialApp + AppTheme.darkTheme + AppRouter)
 │   ├── providers/app_providers.dart               # AppProviders.create() (Firebase) & AppProviders.createForTesting() (Mocks)
-│   └── router/app_router.dart                     # AppRoutes, AppRouter.onGenerateRoute, TeacherWorkspaceShell
+│   └── router/app_router.dart                     # AppRoutes, AppRouter.onGenerateRoute, TeacherWorkspaceShell, StudentWorkspaceShell
 ├── core/
 │   ├── constants/app_constants.dart               # Brand & academic constants (ClassTrack, NCTU, 2026/27, v2.4)
 │   ├── services/
@@ -45,7 +45,8 @@ lib/
     ├── teacher_classes/                           # COMPLETE UI + MVVM + Mock & Firestore repositories
     ├── class_details/                             # COMPLETE UI + MVVM + Mock & Firestore enrollment repositories (Launch CTA -> Screen 05)
     ├── attendance/                                # MODELS + REPOSITORIES + Feature 05 StartSession & Feature 07 LiveDashboard VMs/Views (10 Mode 1 pending)
-    └── quiz/                                      # MODELS + REPOSITORIES + Dynamic Feature 06 QuizEditor, 11 LocationQuiz, 12 QuizResult (student Home 08 launch pending)
+    ├── student_classes/                           # COMPLETE Feature 08 Student Classes Home UI + MVVM (launches Mode 2 11->12; 09/10 pending)
+    └── quiz/                                      # MODELS + REPOSITORIES + Dynamic Feature 06 QuizEditor, 11 LocationQuiz, 12 QuizResult (wired from 08)
 ```
 
 ---
@@ -77,7 +78,7 @@ All seven repository interfaces live in feature folders and have both **Firebase
 4. **`ClassRepository`** (`lib/features/teacher_classes/repositories/class_repository.dart`) -> `FirestoreClassRepository` / `MockClassRepository`
    - Methods: `watchTeacherClasses()`, `fetchTeacherClasses()`, `watchClassById()`, `getClassById()`, `findClassByJoinCode()`, `createClass()`.
 5. **`EnrollmentRepository`** (`lib/features/class_details/repositories/enrollment_repository.dart`) -> `FirestoreEnrollmentRepository` / `MockEnrollmentRepository`
-   - Methods: `watchClassEnrollments()`, `fetchClassEnrollments()`, `fetchStudentEnrolledClassIds()`, `joinClassByCode()`.
+   - Methods: `watchClassEnrollments()`, `fetchClassEnrollments()`, `fetchStudentEnrolledClassIds()`, `fetchStudentEnrollments()`, `watchStudentEnrollments()`, `joinClassByCode()`.
 6. **`AttendanceRepository`** (`lib/features/attendance/repositories/attendance_repository.dart`) -> `FirestoreAttendanceRepository` / `MockAttendanceRepository`
    - Methods: `startSession()`, `closeSession()`, `getSession()`, `watchSession()`, `watchSessionAttendanceRecords()`, `getStudentSessionRecord()`, `submitAttendanceRecord()`.
 7. **`QuizRepository`** (`lib/features/quiz/repositories/quiz_repository.dart`) -> `FirestoreQuizRepository` / `MockQuizRepository`
@@ -96,6 +97,7 @@ All seven repository interfaces live in feature folders and have both **Firebase
   - `AuthenticationViewModel(authRepository)`
   - `ProfileViewModel(profileRepository)`
   - `TeacherClassesViewModel(classRepository)`
+  - `StudentClassesViewModel(enrollmentRepository, classRepository, attendanceRepository)`
   - `ClassDetailsViewModel(classRepository, enrollmentRepository)`
   - `StartSessionViewModel(attendanceRepository, locationService)`
   - `LiveDashboardViewModel(attendanceRepository, enrollmentRepository, quizRepository)`
@@ -110,8 +112,9 @@ All seven repository interfaces live in feature folders and have both **Firebase
 ### Current Routing (`lib/app/router/app_router.dart`)
 - `AppRoutes.authentication` (`'/'`) -> `AuthenticationScreen`
   - `UserRole.teacher` -> pushes replacement `AppRoutes.teacherWorkspace` (`'/teacher'`) with `AuthUser` argument -> `TeacherWorkspaceShell`.
-  - `UserRole.student` -> **temporarily** pushes replacement `AppRoutes.profile` (`'/profile'`) until `08_student_classes_home` is built.
-- `TeacherWorkspaceShell` (`StatefulWidget`) hosts a 2-tab `Scaffold` (`AppBottomNavBar`: `Classes` / `Profile`) wrapping `TeacherClassesHomeScreen` and `ProfileIdentityScreen` inside an `IndexedStack` plus `PopScope` so tab switching does not lose ViewModel or scroll state.
+  - `UserRole.student` -> pushes replacement `AppRoutes.studentWorkspace` (`'/student'`) with `AuthUser` argument -> `StudentWorkspaceShell`.
+- `TeacherWorkspaceShell` and `StudentWorkspaceShell` share `_RoleWorkspaceShell` (`StatefulWidget`), hosting a 2-tab `Scaffold` (`AppBottomNavBar`: `Classes` / `Profile`) wrapping `TeacherClassesHomeScreen` or `StudentClassesHomeScreen` and `ProfileIdentityScreen` inside an `IndexedStack` plus `PopScope` so tab switching does not lose ViewModel or scroll state.
+- Selecting `Open Attendance Session` in `StudentClassesHomeScreen` launches `AppRoutes.locationQuiz` (`'/location-quiz'`) for Mode 2 (`AttendanceSessionMode.locationRestrictedQuiz`), while Mode 1 (`10`) and QR Scanner (`09`) surface calm placeholder feedback until implemented.
 - Selecting a class in `TeacherClassesHomeScreen` pushes `AppRoutes.classDetails` (`'/class-details'`) with `selectedClass.id`.
 - Tapping `Launch Session` in `ClassDetailsScreen` pushes `AppRoutes.startSession` (`'/start-session'`) with `StartSessionArgs`, starting a session navigates directly to `AppRoutes.liveDashboard` (`'/live-dashboard'`) -> `LiveAttendanceDashboardScreen` (also reachable from active `ClassDetailsScreen` via `Open Live Attendance Dashboard`), and tapping `Edit Quiz` in Mode 2 pushes `AppRoutes.quizEditor` (`'/quiz-editor'`) with `QuizEditorArgs`, returning `QuizEditorResult` cleanly on save. Inside `QuizEditorScreen`, `Preview` pushes `AppRoutes.locationQuiz` (`'/location-quiz'`) in local preview mode, which transitions on submit to `AppRoutes.quizResult` (`'/quiz-result'`).
 
@@ -126,8 +129,8 @@ Extend existing directories rather than rewriting Features `01`–`06`:
 
 ## 6. Identified Architecture & Design Gaps
 
-1. **Missing Presentation Layer for Remaining Screens (`08`, `09`, `10`, `13`)**: Models and repositories exist, and Screens `05`, `06`, `07`, `11`, & `12` are built (with `11` & `12` launchable via `AppRoutes.locationQuiz` and Quiz Editor `Preview`), while Student Home (`08`), QR Scanner (`09`), Mode 1 Punch-In (`10`), and dedicated full-screen Edge Cases (`13`) await ViewModels and Views.
-2. **Missing Student Role Workspace (`08`) & QR Scanner (`09`)**: `AppRouter` routes `UserRole.student` to `AppRoutes.profile` as a temporary placeholder (`lib/app/router/app_router.dart` lines 36–38). Wait: note also `Student` needs a 2-tab persistent workspace shell (`Classes` / `Profile`) analogous to `TeacherWorkspaceShell`.
+1. **Missing Presentation Layer for Remaining Screens (`09`, `10`, `13`)**: Models and repositories exist, and Screens `05`, `06`, `07`, `08`, `11`, & `12` are built (with `08` launching Mode 2 `11` -> `12` and `11` & `12` also launchable via Quiz Editor `Preview`), while QR Scanner (`09`), Mode 1 Punch-In (`10`), and dedicated full-screen Edge Cases (`13`) await ViewModels and Views.
+2. **Pending QR Scanner (`09`) & Mode 1 Punch-In (`10`) Entry Targets**: `StudentWorkspaceShell` (`08`) now replaces the temporary `/profile` student redirect; tapping `Scan Class QR Code` or a Mode 1 session currently displays a placeholder snackbar until Features `09` and `10` are built.
 3. **Mocked OS Permissions in Production DI**: `AppProviders.create()` defaults `DevicePermissionsService` to `MockDevicePermissionsService()` (`lib/app/providers/app_providers.dart` line 51). Production must use a real `permission_handler` / `geolocator` implementation.
 4. **Session Expiry Clock-Skew Risk**: In `FirestoreAttendanceRepository.startSession()` (`lib/features/attendance/repositories/firestore_attendance_repository.dart` lines 36–48), `startTime` uses `FieldValue.serverTimestamp()` while `expiryTime` is calculated from client `DateTime.now().add(duration)`. If a teacher's device clock is skewed, `expiryTime` relative to `request.time` in Firestore Security Rules can misbehave.
 5. **Client-Side Distance & Quiz Grading Coupling**: Currently `FirestoreAttendanceRepository.submitAttendanceRecord()` computes distance locally and writes `status: present | rejected`, and `FirestoreQuizRepository.submitQuizAnswers()` reads `correctOptionIndex` on-device to compute `score`. Under a Spark plan (`Billing Enabled: No`), this violates strict anti-tampering (`FR7`/`NFR2`/`P8`) unless backed by Cloud Functions or documented with compensating server checks.

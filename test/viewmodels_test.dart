@@ -25,6 +25,8 @@ import 'package:classtrack/features/quiz/repositories/mock_quiz_repository.dart'
 import 'package:classtrack/features/quiz/repositories/quiz_repository.dart';
 import 'package:classtrack/features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import 'package:classtrack/features/quiz/viewmodels/quiz_editor_viewmodel.dart';
+import 'package:classtrack/features/student_classes/models/student_enrolled_class.dart';
+import 'package:classtrack/features/student_classes/viewmodels/student_classes_viewmodel.dart';
 import 'package:classtrack/features/teacher_classes/models/class_summary.dart';
 import 'package:classtrack/features/teacher_classes/repositories/class_repository.dart';
 import 'package:classtrack/features/teacher_classes/repositories/mock_class_repository.dart';
@@ -76,6 +78,15 @@ class _FailingEnrollmentRepository implements EnrollmentRepository {
   @override
   Future<List<String>> fetchStudentEnrolledClassIds(String studentId) async =>
       const <String>[];
+
+  @override
+  Future<List<EnrolledStudent>> fetchStudentEnrollments(String studentId) {
+    throw Exception('load error');
+  }
+
+  @override
+  Stream<List<EnrolledStudent>> watchStudentEnrollments(String studentId) =>
+      const Stream<List<EnrolledStudent>>.empty();
 
   @override
   Future<EnrolledStudent> joinClassByCode({
@@ -1223,6 +1234,157 @@ void main() {
       expect(vm.errorMessage, isNotNull);
       expect(vm.session, isNull);
       vm.dispose();
+    });
+  });
+
+  group('StudentClassesViewModel', () {
+    const AuthUser student = AuthUser(
+      uid: 'student_20231408',
+      fullName: 'Tariq Mansour',
+      role: UserRole.student,
+      academicId: '20231408',
+      email: 'tariq.mansour@nctu.edu.eg',
+    );
+    const AuthUser teacher = AuthUser(
+      uid: 'teacher_fac_1042',
+      fullName: 'Dr. Karim El-Sayed',
+      role: UserRole.teacher,
+      academicId: 'FAC-1042',
+      email: 'karim.elsayed@nctu.edu.eg',
+    );
+
+    test(
+      'loads enrolled classes with active sessions first, resolves active session mode/radius, and joins new class by code',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository();
+        final AttendanceSession liveSession = await attendanceRepo.startSession(
+          classId: 'class_cs402',
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(seconds: 95),
+          quizId: 'quiz_1',
+        );
+        store.classes[0] = store.classes[0].copyWith(
+          hasActiveSession: true,
+          activeSessionId: liveSession.sessionId,
+          activeSessionExpiry: liveSession.expiryTime,
+        );
+
+        final StudentClassesViewModel viewModel = StudentClassesViewModel(
+          MockEnrollmentRepository(store, simulatedLatency: Duration.zero),
+          MockClassRepository(store, simulatedLatency: Duration.zero),
+          attendanceRepo,
+        );
+
+        await viewModel.loadClasses(student.uid);
+        expect(viewModel.isLoading, isFalse);
+        expect(viewModel.errorMessage, isNull);
+        expect(viewModel.classes.length, 2);
+        expect(viewModel.classes.first.classSummary.courseCode, 'CS402');
+        expect(viewModel.classes.first.isSessionActive, isTrue);
+        expect(viewModel.classes.first.sessionModeAndRadiusLabel, 'Mode 2 · 25m');
+        expect(viewModel.classes.last.classSummary.courseCode, 'IT310');
+        expect(viewModel.classes.last.isSessionActive, isFalse);
+        expect(viewModel.classes.last.enrollment.attendanceLabel, '92% attendance');
+
+        // Rejects invalid & duplicate join codes calmly
+        final StudentEnrolledClass? invalid = await viewModel.joinClassByCode(
+          student: student,
+          joinCode: 'CT-0000',
+        );
+        expect(invalid, isNull);
+        expect(viewModel.joinErrorMessage, contains('No active class'));
+
+        final StudentEnrolledClass? duplicate = await viewModel.joinClassByCode(
+          student: student,
+          joinCode: 'CT-8492',
+        );
+        expect(duplicate, isNull);
+        expect(viewModel.joinErrorMessage, contains('already enrolled'));
+
+        // Joins SE204 by code (case-insensitive) and updates enrolled list
+        final StudentEnrolledClass? joined = await viewModel.joinClassByCode(
+          student: student,
+          joinCode: ' ct-3914 ',
+        );
+        expect(joined, isNotNull);
+        expect(joined!.classSummary.courseCode, 'SE204');
+        expect(viewModel.classes.length, 3);
+        expect(
+          viewModel.classes.any(
+            (StudentEnrolledClass item) => item.classSummary.courseCode == 'SE204',
+          ),
+          isTrue,
+        );
+        viewModel.dispose();
+      },
+    );
+
+    test('ticks active session countdown and transitions back to idle on expiry', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository();
+      final AttendanceSession shortSession = await attendanceRepo.startSession(
+        classId: 'class_cs402',
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationPunchIn,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 50,
+        duration: const Duration(milliseconds: 2200),
+      );
+      store.classes[0] = store.classes[0].copyWith(
+        hasActiveSession: true,
+        activeSessionId: shortSession.sessionId,
+        activeSessionExpiry: shortSession.expiryTime,
+      );
+
+      final StudentClassesViewModel viewModel = StudentClassesViewModel(
+        MockEnrollmentRepository(store, simulatedLatency: Duration.zero),
+        MockClassRepository(store, simulatedLatency: Duration.zero),
+        attendanceRepo,
+      );
+
+      await viewModel.loadClasses(student.uid);
+      expect(viewModel.classes.first.isSessionActive, isTrue);
+      expect(viewModel.classes.first.sessionModeAndRadiusLabel, 'Mode 1 · 50m');
+      final String? initialCountdown =
+          viewModel.classes.first.formattedRemainingTime;
+      expect(initialCountdown, anyOf('00:03', '00:02'));
+
+      await Future<void>.delayed(const Duration(milliseconds: 1150));
+      expect(
+        viewModel.classes.first.formattedRemainingTime,
+        isNot(equals(initialCountdown)),
+      );
+
+      await Future<void>.delayed(const Duration(milliseconds: 1400));
+      expect(viewModel.classes.first.isSessionActive, isFalse);
+      expect(viewModel.classes.first.formattedRemainingTime, isNull);
+      viewModel.dispose();
+    });
+
+    test('surfaces calm error when student enrollment fetch fails', () async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final StudentClassesViewModel viewModel = StudentClassesViewModel(
+        _FailingEnrollmentRepository(),
+        MockClassRepository(store, simulatedLatency: Duration.zero),
+        MockAttendanceRepository(),
+      );
+
+      await viewModel.loadClasses(student.uid);
+      expect(viewModel.errorMessage, isNotNull);
+      expect(viewModel.classes, isEmpty);
+      viewModel.dispose();
     });
   });
 }

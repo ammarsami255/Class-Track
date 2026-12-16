@@ -8,13 +8,13 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ## 1. Active Issues, Missing Features & Risks
 
-### `ISSUE-01` — Features `08`, `09`, `10`, & `13` Presentation Layer & Student Workspace Missing
+### `ISSUE-01` — Features `09`, `10`, & `13` Presentation Layer Remaining
 - **Severity:** Critical
-- **Description:** Stitch features `08`–`10` and full-screen `13` still have no ViewModels or UI screens in `lib/features/`, and `AppRouter` currently routes signed-in students directly to `AppRoutes.profile` (`lib/app/router/app_router.dart`). (`05`, dynamic `06`, `07`, dynamic `11`, and dynamic `12` are now implemented, with Screen `05` navigating directly to `07_live_attendance_dashboard` and Screen `11`/`12` accessible via `AppRoutes.locationQuiz`/`AppRoutes.quizResult` & Quiz Editor `Preview` until `08` launches them for students.)
-- **Impact:** Student class enrollment/joining (`08`, `09`), Mode 1 GPS check-in (`10`), and full edge-case recovery (`13`) cannot be completed end-to-end from a student session yet.
-- **Evidence:** `lib/app/router/app_router.dart`, absence of Views/ViewModels for `08`, `09`, `10`, and `13`.
-- **Suggested Solution:** Follow the dependency-aware implementation order in [`Tasks-and-progress.md`](./Tasks-and-progress.md) (`STUD-01`/`SCAN-01`/`PUNCH-01`/`ERR-01`).
-- **Current Status:** Open (Remaining `08`–`10` & `13` `NOT STARTED`).
+- **Description:** Stitch features `09`, `10`, and full-screen `13` still have no ViewModels or UI screens in `lib/features/`. (`05`, dynamic `06`, `07`, `08` Student Classes Home + `StudentWorkspaceShell`, dynamic `11`, and dynamic `12` are now implemented, with Screen `08` launching Mode 2 `11 -> 12`, while `Scan Class QR Code` and Mode 1 `Open Attendance Session` surface placeholder feedback until `09` and `10` are built.)
+- **Impact:** Student QR class joining (`09`), Mode 1 GPS check-in (`10`), and full edge-case recovery (`13`) cannot be completed end-to-end from a student session yet.
+- **Evidence:** `lib/app/router/app_router.dart`, absence of Views/ViewModels for `09`, `10`, and `13`.
+- **Suggested Solution:** Follow the dependency-aware implementation order in [`Tasks-and-progress.md`](./Tasks-and-progress.md) (`SCAN-01`/`PUNCH-01`/`ERR-01`).
+- **Current Status:** Open (Remaining `09`, `10` & `13` `NOT STARTED`; `08` `COMPLETED`).
 
 ---
 
@@ -41,13 +41,13 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ---
 
-### `ISSUE-04` — Mock GPS (`Position.isMocked`) Pending Student Home & Mode 1 Flow
+### `ISSUE-04` — Mock GPS (`Position.isMocked`) Pending Mode 1 Flow (`10`)
 - **Severity:** High (`P8` Mandatory Risk)
-- **Description:** `GeolocatorLocationService.getCurrentLocation()` rejects `position.isMocked` in Screen `05` (`StartSessionViewModel`) and Screen `11` (`LocationQuizViewModel`). However, Mode 1 Punch-In (`10`) and Student Classes Home (`08`) do not exist yet, and no backend verification blocks spoofed coordinates.
+- **Description:** `GeolocatorLocationService.getCurrentLocation()` rejects `position.isMocked` in Screen `05` (`StartSessionViewModel`) and Screen `11` (`LocationQuizViewModel`), and Screen `08` now launches `11`. However, Mode 1 Punch-In (`10`) does not exist yet, and no backend verification blocks spoofed coordinates.
 - **Impact:** Student-side mock GPS defense (`P8`) remains incomplete for Mode 1 (`10`) until Feature `10` consumes `LocationService` (and Blaze/backend policy is decided).
-- **Evidence:** `lib/core/services/location_service.dart`, `lib/features/quiz/viewmodels/location_quiz_viewmodel.dart`; Features `08` & `10` not built yet.
-- **Suggested Solution:** Inject `LocationService` (`position.isMocked` guard) into Feature `10` ViewModel and wire Feature `08` to launch `10`/`11`, recording mitigation in `R7`.
-- **Current Status:** Partially Mitigated (`05` & `11` wired; `10` pending).
+- **Evidence:** `lib/core/services/location_service.dart`, `lib/features/quiz/viewmodels/location_quiz_viewmodel.dart`; Feature `10` not built yet.
+- **Suggested Solution:** Inject `LocationService` (`position.isMocked` guard) into Feature `10` ViewModel and wire Feature `08` to launch `10`, recording mitigation in `R7`.
+- **Current Status:** Partially Mitigated (`05`, `08`, & `11` wired; `10` pending).
 
 ---
 
@@ -93,14 +93,14 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ### `ISSUE-09` — Remaining Automated Test Gaps & Missing Coverage Metrics (`P7`, `M4`)
 - **Severity:** High (Pass Criterion `P7` + `M4`)
-- **Description:** Existing tests (`test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart` — `29` passing test cases covering Features `01`–`06` & `11`–`12`, `StartSessionViewModel`, `QuizEditorViewModel`, `LocationQuizViewModel` dynamic grading + GPS blocking, and responsive widths `360/375/390/430`) do NOT yet cover:
+- **Description:** Existing tests (`test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`, `test/screen_07_test.dart`, `test/screen_08_test.dart` — `46` passing test cases covering Features `01`–`08` & `11`–`12`, `StartSessionViewModel`, `LiveDashboardViewModel`, `StudentClassesViewModel`, `QuizEditorViewModel`, `LocationQuizViewModel` dynamic grading + GPS blocking, and responsive widths `360/375/390/430`) do NOT yet cover:
   - Explicit standalone unit test for boundary `isWithinRadius(distance == radius)` (`Task 02 Q12`), session expiry validation, and Mode 1 Student Punch-In ViewModel with fake repo.
   - Screen widget tests covering Mode 1 (`"Outside allowed area"` on rejection).
   - `flutter test --coverage` execution (`M4` / `R8`).
 - **Impact:** Incomplete `P7` blocks `R6` AND blocks Merit/Distinction `M4`/`D4` (`R8`/`R9`).
-- **Evidence:** `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`.
-- **Suggested Solution:** Extend `TEST-01` cleanly as Features `07`–`10` are built.
-- **Current Status:** Partially Mitigated (`29/29` tests passing across `01`–`06`, `11`–`12`).
+- **Evidence:** `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`, `test/screen_07_test.dart`, `test/screen_08_test.dart`.
+- **Suggested Solution:** Extend `TEST-01` cleanly as Features `09`–`10` are built.
+- **Current Status:** Partially Mitigated (`46/46` tests passing across `01`–`08`, `11`–`12`).
 
 ---
 

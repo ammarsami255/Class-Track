@@ -88,26 +88,39 @@ class MockClassTrackStore {
     rosterByClassId['class_cs402'] = const <EnrolledStudent>[
       EnrolledStudent(
         id: 'student_20231408',
+        classId: 'class_cs402',
         fullName: 'Tariq Mansour',
         studentId: '20231408',
         attendancePercent: 92,
       ),
       EnrolledStudent(
         id: 'student_20231192',
+        classId: 'class_cs402',
         fullName: 'Nourhan Adel',
         studentId: '20231192',
         attendancePercent: 100,
       ),
       EnrolledStudent(
         id: 'student_20231654',
+        classId: 'class_cs402',
         fullName: 'Youssef Ibrahim',
         studentId: '20231654',
         attendancePercent: 85,
       ),
       EnrolledStudent(
         id: 'student_20231088',
+        classId: 'class_cs402',
         fullName: 'Salma Hassan',
         studentId: '20231088',
+        attendancePercent: 92,
+      ),
+    ];
+    rosterByClassId['class_it310'] = const <EnrolledStudent>[
+      EnrolledStudent(
+        id: 'student_20231408',
+        classId: 'class_it310',
+        fullName: 'Tariq Mansour',
+        studentId: '20231408',
         attendancePercent: 92,
       ),
     ];
