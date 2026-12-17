@@ -231,6 +231,43 @@ void main() {
       expect(resetSent, isTrue);
       expect(viewModel.infoMessage, contains('amina.farouk@nctu.edu.eg'));
     });
+
+    test('rejects sign-in when selected role does not match account role', () async {
+      viewModel.selectRole(UserRole.student);
+      final AuthUser? teacherAsStudent = await viewModel.signIn(
+        email: 'karim.elsayed@nctu.edu.eg',
+        password: 'nctu2026',
+      );
+      expect(teacherAsStudent, isNull);
+      expect(viewModel.currentUser, isNull);
+      expect(store.currentUser, isNull);
+      expect(
+        viewModel.errorMessage,
+        'Incorrect email for student sign-in. This account is registered as a teacher.',
+      );
+
+      viewModel.selectRole(UserRole.teacher);
+      final AuthUser? studentAsTeacher = await viewModel.signIn(
+        email: 'tariq.mansour@nctu.edu.eg',
+        password: 'nctu2026',
+      );
+      expect(studentAsTeacher, isNull);
+      expect(viewModel.currentUser, isNull);
+      expect(store.currentUser, isNull);
+      expect(
+        viewModel.errorMessage,
+        'Incorrect email for teacher sign-in. This account is registered as a student.',
+      );
+
+      viewModel.selectRole(UserRole.student);
+      final AuthUser? matched = await viewModel.signIn(
+        email: 'tariq.mansour@nctu.edu.eg',
+        password: 'nctu2026',
+      );
+      expect(matched, isNotNull);
+      expect(matched!.role, UserRole.student);
+      expect(viewModel.errorMessage, isNull);
+    });
   });
 
   group('ProfileViewModel', () {

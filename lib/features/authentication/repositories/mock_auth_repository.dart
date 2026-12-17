@@ -42,6 +42,13 @@ class MockAuthRepository implements AuthRepository {
       throw const AuthException('Incorrect password. Please try again.');
     }
 
+    if (roleHint != null && account.user.role != roleHint) {
+      throw AuthException(
+        'Incorrect email for ${roleHint.displayLabel.toLowerCase()} sign-in. '
+        'This account is registered as a ${account.user.role.displayLabel.toLowerCase()}.',
+      );
+    }
+
     _store.currentUser = account.user;
     return account.user;
   }

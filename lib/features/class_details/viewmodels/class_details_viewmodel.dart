@@ -32,6 +32,13 @@ class ClassDetailsViewModel extends ChangeNotifier {
   Timer? _copiedResetTimer;
   StreamSubscription<ClassSummary?>? _classSubscription;
   StreamSubscription<List<EnrolledStudent>>? _enrollmentsSubscription;
+  bool _isDisposed = false;
+
+  void _notifySafe() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
 
   ClassDetail? get detail => _detail;
   bool get isLoading => _isLoading;
@@ -58,6 +65,7 @@ class ClassDetailsViewModel extends ChangeNotifier {
 
   Future<void> loadClassDetail(String classId) async {
     await _cancelStreams();
+    if (_isDisposed) return;
 
     _isLoading = true;
     _errorMessage = null;
@@ -65,15 +73,16 @@ class ClassDetailsViewModel extends ChangeNotifier {
     _pastSessionCount = null;
     _averageAttendancePercent = null;
     _copiedResetTimer?.cancel();
-    notifyListeners();
+    _notifySafe();
 
     try {
       final ClassSummary? summary = await _classRepository.getClassById(classId);
+      if (_isDisposed) return;
       if (summary == null) {
         _errorMessage = 'Class not found.';
         _detail = null;
         _isLoading = false;
-        notifyListeners();
+        _notifySafe();
         return;
       }
 
@@ -82,25 +91,26 @@ class ClassDetailsViewModel extends ChangeNotifier {
             classId: classId,
             teacherId: summary.teacherId,
           );
+      if (_isDisposed) return;
 
       _detail = ClassDetail(
         summary: summary,
         enrolledStudents: initialRoster,
       );
       _isLoading = false;
-      notifyListeners();
+      _notifySafe();
 
       unawaited(_loadHistorySummary(classId, summary.teacherId, initialRoster));
 
       _classSubscription = _classRepository.watchClassById(classId).listen((
         ClassSummary? updatedSummary,
       ) {
-        if (updatedSummary == null || _detail == null) return;
+        if (_isDisposed || updatedSummary == null || _detail == null) return;
         _detail = ClassDetail(
           summary: updatedSummary,
           enrolledStudents: _detail!.enrolledStudents,
         );
-        notifyListeners();
+        _notifySafe();
       });
 
       _enrollmentsSubscription = _enrollmentRepository
@@ -109,28 +119,31 @@ class ClassDetailsViewModel extends ChangeNotifier {
             teacherId: summary.teacherId,
           )
           .listen((List<EnrolledStudent> updatedRoster) {
-            if (_detail == null) return;
+            if (_isDisposed || _detail == null) return;
             _detail = ClassDetail(
               summary: _detail!.summary,
               enrolledStudents: updatedRoster,
             );
-            notifyListeners();
+            _notifySafe();
           });
     } catch (_) {
+      if (_isDisposed) return;
       _errorMessage = 'Unable to load class details.';
       _detail = null;
       _isLoading = false;
-      notifyListeners();
+      _notifySafe();
     }
   }
 
   void markCodeCopied() {
+    if (_isDisposed) return;
     _copiedResetTimer?.cancel();
     _codeCopied = true;
-    notifyListeners();
+    _notifySafe();
     _copiedResetTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (_isDisposed) return;
       _codeCopied = false;
-      notifyListeners();
+      _notifySafe();
     });
   }
 
@@ -144,12 +157,12 @@ class ClassDetailsViewModel extends ChangeNotifier {
     try {
       final List<AttendanceSession> sessions = await attendanceRepo
           .fetchClassSessions(classId: classId, teacherId: teacherId);
-      if (_detail?.summary.id != classId) return;
+      if (_isDisposed || _detail?.summary.id != classId) return;
 
       if (sessions.isEmpty) {
         _pastSessionCount = 0;
         _averageAttendancePercent = null;
-        notifyListeners();
+        _notifySafe();
         return;
       }
 
@@ -161,7 +174,7 @@ class ClassDetailsViewModel extends ChangeNotifier {
           ),
         ),
       );
-      if (_detail?.summary.id != classId) return;
+      if (_isDisposed || _detail?.summary.id != classId) return;
 
       final List<EnrolledStudent> roster = _detail?.enrolledStudents ?? initialRoster;
       int totalPresent = 0;
@@ -196,21 +209,27 @@ class ClassDetailsViewModel extends ChangeNotifier {
       _averageAttendancePercent = totalExpected > 0
           ? ((totalPresent / totalExpected) * 100).round()
           : null;
-      notifyListeners();
+      _notifySafe();
     } catch (_) {
       // Non-fatal: keep fallback subtitle on Screen 04 when offline/unavailable.
     }
   }
 
   Future<void> _cancelStreams() async {
-    await _classSubscription?.cancel();
-    await _enrollmentsSubscription?.cancel();
+    final StreamSubscription<ClassSummary?>? classSub = _classSubscription;
+    final StreamSubscription<List<EnrolledStudent>>? enrollSub =
+        _enrollmentsSubscription;
     _classSubscription = null;
     _enrollmentsSubscription = null;
+    await Future.wait(<Future<void>>[
+      if (classSub != null) classSub.cancel(),
+      if (enrollSub != null) enrollSub.cancel(),
+    ]);
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _copiedResetTimer?.cancel();
     unawaited(_cancelStreams());
     super.dispose();

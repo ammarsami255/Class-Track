@@ -58,8 +58,18 @@ class FirebaseAuthRepository implements AuthRepository {
           await _userRepository.getUserProfile(firebaseUser.uid);
       if (profile == null) {
         await _firebaseAuth.signOut();
+        _cachedUser = null;
         throw const AuthException(
           'Your academic profile was not found in Firestore. Please create an account.',
+        );
+      }
+
+      if (roleHint != null && profile.role != roleHint) {
+        await _firebaseAuth.signOut();
+        _cachedUser = null;
+        throw AuthException(
+          'Incorrect email for ${roleHint.displayLabel.toLowerCase()} sign-in. '
+          'This account is registered as a ${profile.role.displayLabel.toLowerCase()}.',
         );
       }
 

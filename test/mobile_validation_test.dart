@@ -219,4 +219,33 @@ void main() {
       expect(find.text('My Classes'), findsOneWidget);
     },
   );
+
+  testWidgets(
+    'Rejects Teacher email when Student role is selected on Sign In',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ClassTrackApp(providers: AppProviders.createForTesting()),
+      );
+      await tester.pumpAndSettle();
+
+      // Default role is Student; enter seeded Teacher email
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'karim.elsayed@nctu.edu.eg',
+      );
+      await tester.enterText(find.byType(TextFormField).at(1), 'nctu2026');
+      await tester.tap(find.text('Sign In to ClassTrack'));
+      await tester.pumpAndSettle();
+
+      // Must stay on Sign In screen with clear role-email mismatch error
+      expect(find.text('Sign In to ClassTrack'), findsOneWidget);
+      expect(find.text('My Classes'), findsNothing);
+      expect(
+        find.text(
+          'Incorrect email for student sign-in. This account is registered as a teacher.',
+        ),
+        findsOneWidget,
+      );
+    },
+  );
 }
