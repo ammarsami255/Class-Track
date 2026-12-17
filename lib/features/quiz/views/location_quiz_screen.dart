@@ -495,9 +495,7 @@ class _DynamicQuestionCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadii.lgRadius,
-        border: Border.all(
-          color: isAnswered ? AppColors.success : AppColors.outlineVariant,
-        ),
+        border: Border.all(color: AppColors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,20 +508,15 @@ class _DynamicQuestionCard extends StatelessWidget {
                   vertical: 4,
                 ),
                 decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
+                  color: isAnswered
+                      ? AppColors.successButton
+                      : AppColors.secondaryButton,
                   borderRadius: AppRadii.smRadius,
-                  border: Border.all(
-                    color: isAnswered
-                        ? AppColors.success
-                        : AppColors.outlineVariant,
-                  ),
                 ),
                 child: Text(
                   'Q${index + 1}',
                   style: AppTypography.labelMd.tabular.copyWith(
-                    color: isAnswered
-                        ? AppColors.onSuccessContainer
-                        : AppColors.onSurface,
+                    color: AppColors.onSurface,
                   ),
                 ),
               ),
@@ -712,11 +705,7 @@ class _DynamicQuestionCard extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppColors.surfaceElevated,
                   borderRadius: AppRadii.mdRadius,
-                  border: Border.all(
-                    color: safeInitial != null
-                        ? AppColors.primary
-                        : AppColors.outlineVariant,
-                  ),
+                  border: Border.all(color: AppColors.outlineVariant),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

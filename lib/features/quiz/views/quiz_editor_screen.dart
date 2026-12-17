@@ -955,8 +955,6 @@ class _McqOptionsEditor extends StatelessWidget {
                     value: question.options[optIndex],
                     hintText: 'Option $letter',
                     style: AppTypography.bodyMd,
-                    borderColorOverride:
-                        isCorrect ? AppColors.success : AppColors.outline,
                     onChanged: (String val) => onOptionChanged(optIndex, val),
                   ),
                 ),
@@ -1187,23 +1185,22 @@ class _EssayConfigEditor extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: AppColors.infoContainer,
+            color: AppColors.secondaryButton,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(color: AppColors.info),
           ),
           child: Row(
             children: <Widget>[
               const Icon(
                 Icons.notes,
                 size: 20,
-                color: AppColors.onInfoContainer,
+                color: AppColors.onSurface,
               ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
                   'Essay responses show a multi-line text field to students and are marked for instructor review.',
                   style: AppTypography.bodySm.copyWith(
-                    color: AppColors.onInfoContainer,
+                    color: AppColors.onSurface,
                   ),
                 ),
               ),
@@ -1574,7 +1571,6 @@ class _SyncedTextField extends StatefulWidget {
   final TextStyle style;
   final int minLines;
   final int maxLines;
-  final Color? borderColorOverride;
   final ValueChanged<String> onChanged;
 
   const _SyncedTextField({
@@ -1584,7 +1580,6 @@ class _SyncedTextField extends StatefulWidget {
     required this.style,
     this.minLines = 1,
     this.maxLines = 1,
-    this.borderColorOverride,
     required this.onChanged,
   }) : super(key: fieldKey);
 
@@ -1620,7 +1615,6 @@ class _SyncedTextFieldState extends State<_SyncedTextField> {
 
   @override
   Widget build(BuildContext context) {
-    final Color borderColor = widget.borderColorOverride ?? AppColors.outline;
     return TextFormField(
       controller: _controller,
       minLines: widget.minLines,
@@ -1637,16 +1631,11 @@ class _SyncedTextFieldState extends State<_SyncedTextField> {
             : null,
         enabledBorder: OutlineInputBorder(
           borderRadius: AppRadii.mdRadius,
-          borderSide: BorderSide(color: borderColor),
+          borderSide: const BorderSide(color: AppColors.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: AppRadii.mdRadius,
-          borderSide: BorderSide(
-            color: widget.borderColorOverride == AppColors.success
-                ? AppColors.success
-                : AppColors.primary,
-            width: 1.5,
-          ),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
     );

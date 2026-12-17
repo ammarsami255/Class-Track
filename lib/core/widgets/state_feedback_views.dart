@@ -24,9 +24,8 @@ class AppErrorBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.errorContainer,
+        color: AppColors.destructiveButton,
         borderRadius: AppRadii.mdRadius,
-        border: Border.all(color: AppColors.error),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -34,7 +33,7 @@ class AppErrorBanner extends StatelessWidget {
           const Icon(
             Icons.error_outline,
             size: 20,
-            color: AppColors.onErrorContainer,
+            color: AppColors.onSecondary,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -44,7 +43,7 @@ class AppErrorBanner extends StatelessWidget {
                 Text(
                   message,
                   style: AppTypography.bodyMd.copyWith(
-                    color: AppColors.onErrorContainer,
+                    color: AppColors.onSecondary,
                   ),
                 ),
                 if (actionLabel != null && onAction != null) ...<Widget>[
@@ -52,7 +51,7 @@ class AppErrorBanner extends StatelessWidget {
                   ElevatedButton(
                     onPressed: onAction,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.destructiveButton,
+                      backgroundColor: AppColors.destructiveButtonDisabled,
                       foregroundColor: AppColors.onSecondary,
                       elevation: 0,
                       shadowColor: Colors.transparent,

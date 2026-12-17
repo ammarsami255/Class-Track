@@ -800,12 +800,12 @@ class _QuizResultsPanel extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: AppColors.primaryContainer,
+              color: AppColors.secondary,
               borderRadius: AppRadii.mdRadius,
             ),
             child: Text(
               '${viewModel.pendingManualReviewCount} submission(s) include essay questions pending instructor review. Tap View Answers below to grade.',
-              style: AppTypography.bodySm.copyWith(color: AppColors.primary),
+              style: AppTypography.bodySm.copyWith(color: AppColors.onSecondary),
             ),
           ),
           const SizedBox(height: AppSpacing.md),

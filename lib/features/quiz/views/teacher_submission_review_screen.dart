@@ -94,9 +94,6 @@ class _TeacherSubmissionReviewScreenState
     }
 
     final bool pendingReview = submission.hasPendingManualReview;
-    final Color cardBorder = pendingReview
-        ? AppColors.primary
-        : (submission.passed ? AppColors.success : AppColors.error);
     final String statusLabel = pendingReview
         ? 'PENDING REVIEW'
         : (submission.passed ? 'PASSED' : 'BELOW PASS');
@@ -121,7 +118,7 @@ class _TeacherSubmissionReviewScreenState
           decoration: BoxDecoration(
             color: AppColors.surface,
             borderRadius: AppRadii.lgRadius,
-            border: Border.all(color: cardBorder, width: 1.5),
+            border: Border.all(color: AppColors.outlineVariant),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -361,11 +358,7 @@ class _SubmissionQuestionReviewCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: AppRadii.lgRadius,
-        border: Border.all(
-          color: pendingReview
-              ? AppColors.primary.withValues(alpha: 0.55)
-              : AppColors.outlineVariant,
-        ),
+        border: Border.all(color: AppColors.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

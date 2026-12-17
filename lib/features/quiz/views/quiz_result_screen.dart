@@ -32,10 +32,6 @@ class QuizResultScreen extends StatelessWidget {
     final Quiz quiz = args.quiz;
     final bool pendingReview = submission.hasPendingManualReview;
 
-    final Color summaryBorderColor = pendingReview
-        ? AppColors.primary
-        : (submission.passed ? AppColors.success : AppColors.error);
-
     final String statusLabel;
     if (args.isPreviewMode) {
       statusLabel = submission.passed ? 'PREVIEW · PASSED' : 'PREVIEW · BELOW PASS';
@@ -81,7 +77,7 @@ class QuizResultScreen extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: AppColors.surface,
                       borderRadius: AppRadii.lgRadius,
-                      border: Border.all(color: summaryBorderColor, width: 1.5),
+                      border: Border.all(color: AppColors.outlineVariant),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

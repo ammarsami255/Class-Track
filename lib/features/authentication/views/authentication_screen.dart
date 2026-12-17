@@ -573,9 +573,8 @@ class _AuthInfoBanner extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
-        color: AppColors.infoContainer,
+        color: AppColors.secondary,
         borderRadius: AppRadii.mdRadius,
-        border: Border.all(color: AppColors.info),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -583,14 +582,14 @@ class _AuthInfoBanner extends StatelessWidget {
           const Icon(
             Icons.info_outline,
             size: 20,
-            color: AppColors.onInfoContainer,
+            color: AppColors.onSecondary,
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
             child: Text(
               message,
               style: AppTypography.bodyMd.copyWith(
-                color: AppColors.onInfoContainer,
+                color: AppColors.onSecondary,
               ),
             ),
           ),
