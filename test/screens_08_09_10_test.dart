@@ -552,6 +552,87 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Screen 10 clears distance, shows disabled GPS banner, blocks punch-in on live GPS off, and recovers on GPS on',
+    (WidgetTester tester) async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository(store);
+      final MockLocationService locationService = MockLocationService();
+      final AttendanceSession activeSession = await attendanceRepo.startSession(
+        classId: cs402Summary.id,
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationPunchIn,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 25,
+        duration: const Duration(seconds: 120),
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: AppProviders.createForTesting(
+            store: store,
+            attendanceRepository: attendanceRepo,
+            locationService: locationService,
+          ),
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Mode1LocationPunchInScreen(
+              args: Mode1PunchInArgs(
+                classSummary: cs402Summary,
+                session: activeSession,
+                student: student,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('0m away'), findsOneWidget);
+
+      // GPS toggled off mid-screen -> clears cached distance and disables punch-in
+      locationService.emitServiceStatus(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Unavailable'), findsOneWidget);
+      expect(
+        find.text(LocationService.serviceDisabledMessage),
+        findsOneWidget,
+      );
+      final ElevatedButton punchBtnOff = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'PUNCH IN'),
+      );
+      expect(punchBtnOff.onPressed, isNull);
+
+      // GPS toggled back on -> automatically reacquires coordinates & re-enables punch-in
+      locationService.emitServiceStatus(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('0m away'), findsOneWidget);
+      expect(
+        find.text(LocationService.serviceDisabledMessage),
+        findsNothing,
+      );
+      final ElevatedButton punchBtnOn = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'PUNCH IN'),
+      );
+      expect(punchBtnOn.onPressed, isNotNull);
+
+      // Disposing screen cleans up listeners cleanly
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(locationService.hasServiceStatusListeners, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
 
 class _NeverGrantingCameraService implements DevicePermissionsService {

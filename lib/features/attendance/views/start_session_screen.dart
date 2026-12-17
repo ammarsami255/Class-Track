@@ -31,13 +31,23 @@ class StartSessionScreen extends StatefulWidget {
 }
 
 class _StartSessionScreenState extends State<StartSessionScreen> {
+  StartSessionViewModel? _viewModel;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<StartSessionViewModel>().initialize(widget.args.classSummary);
+      final StartSessionViewModel vm = context.read<StartSessionViewModel>();
+      _viewModel = vm;
+      vm.initialize(widget.args.classSummary);
     });
+  }
+
+  @override
+  void dispose() {
+    _viewModel?.clear(notify: false);
+    super.dispose();
   }
 
   Future<void> _openQuizEditor(StartSessionViewModel viewModel) async {
@@ -639,7 +649,7 @@ class _InlineRecoveryAction extends StatelessWidget {
 
 class _StickyStartSessionFooter extends StatelessWidget {
   final bool isLoading;
-  final VoidCallback onStartPressed;
+  final VoidCallback? onStartPressed;
 
   const _StickyStartSessionFooter({
     required this.isLoading,

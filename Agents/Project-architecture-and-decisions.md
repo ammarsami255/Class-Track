@@ -17,14 +17,14 @@ lib/
 ├── main.dart                                      # Ensures binding, initializes Firebase, sets dark system UI overlays, runs ClassTrackApp
 ├── firebase_options.dart                          # FlutterFire config for project class-track-13e3a
 ├── app/
-│   ├── app.dart                                   # ClassTrackApp (MultiProvider + MaterialApp + AppTheme.darkTheme + AppRouter)
-│   ├── providers/app_providers.dart               # AppProviders.create() (Firebase + Native perms/GPS) & createForTesting() (Mocks)
+│   ├── app.dart                                   # ClassTrackApp (MultiProvider + _LocationLifecycleWatcher + MaterialApp + AppRouter)
+│   ├── providers/app_providers.dart               # AppProviders.create() (Firebase + Native perms/GPS w/ dispose) & createForTesting()
 │   └── router/app_router.dart                     # AppRoutes, AppRouter.onGenerateRoute, TeacherWorkspaceShell, StudentWorkspaceShell
 ├── core/
 │   ├── constants/app_constants.dart               # Brand & academic constants (ClassTrack, NCTU, 2026/27, v2.4)
 │   ├── services/
 │   │   ├── device_permissions_service.dart        # DevicePermissionsService + NativeDevicePermissionsService + MockDevicePermissionsService
-│   │   ├── location_service.dart                  # LocationService + GeolocatorLocationService + MockLocationService
+│   │   ├── location_service.dart                  # Centralized LocationService (real-time Geolocator.getServiceStatusStream() + resume + permission separation)
 │   │   └── mock_classtrack_store.dart             # In-memory store w/ updates stream backing Mock* repositories
 │   ├── theme/
 │   │   ├── app_colors.dart                        # NCTU dark-navy semantic palette tokens
@@ -129,7 +129,9 @@ All seven repository interfaces live in feature folders and have both **Firebase
 - **Student Flow:** `StudentClassesHomeScreen` (`08`) opens the `Join Class` modal bottom sheet (either manual code entry or `AppRoutes.qrScanner` -> `QrCodeScannerScreen` `09`), launches active sessions via `AppRoutes.mode1PunchIn` (`Mode1LocationPunchInScreen` `10` for Mode 1) or `AppRoutes.locationQuiz` -> `AppRoutes.quizResult` (`11`/`12` for Mode 2), and opens class history via active `History` CTA or clickable idle class cards (`AppRoutes.studentClassHistory` -> `StudentClassHistoryScreen` `15`, whose `Review Answers` links to `AppRoutes.quizResult` `12`).
 
 ### Remaining Architecture Notes
-- All Stitch Screens **`01`–`15`** (Views, ViewModels, Repositories, DI, & routing) are implemented and unit/widget tested. Only Blaze Cloud Functions (`ISSUE-03`, pending `DEC-01`) and physical Android device runtime verification (`ANDR-01`) remain outside core UI.
+- All Stitch Screens **`01`–`15`** (Views, ViewModels, Repositories, DI, & routing) are implemented and unit/widget tested.
+- **Centralized Real-Time GPS Monitoring:** `GeolocatorLocationService` (`lib/core/services/location_service.dart`) maintains a single shared native subscription to `Geolocator.getServiceStatusStream()` (safely guarded against `UnsupportedError` on Web/desktop) alongside `AppLifecycleState.resumed` polling via `_LocationLifecycleWatcher` in `lib/app/app.dart`. All location-dependent ViewModels (`StartSessionViewModel`, `Mode1PunchInViewModel`, `LocationQuizViewModel`, and `ErrorEdgeCaseViewModel`) observe `serviceStatusStream` and `onForegroundResume`, immediately clear stale cached coordinates when GPS turns off, block session creation/punch-in/quiz submission with `"Location Services are disabled. Please turn on GPS to continue."`, distinguish service-disabled vs permission errors (`checkAccessWithoutPrompt()`), auto-recover when GPS is restored, and cancel all subscriptions synchronously on `clear()`/`dispose()`. Note: `QrScannerViewModel` uses camera permission only and does not use GPS.
+- Only Blaze Cloud Functions (`ISSUE-03`, pending `DEC-01`) and physical Android device runtime verification (`ANDR-01`) remain outside core UI.
 
 ---
 

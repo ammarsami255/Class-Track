@@ -612,4 +612,80 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets(
+    'Screen 05 reacts in real time when GPS is turned off, blocks starting, and recovers automatically when turned on',
+    (WidgetTester tester) async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockLocationService locationService = MockLocationService();
+      final ClassSummary cs402 = store.classes.first;
+
+      await tester.pumpWidget(
+        ClassTrackApp(
+          providers: AppProviders.createForTesting(
+            store: store,
+            locationService: locationService,
+          ),
+          onGenerateRoute: AppRouter.onGenerateRoute,
+          initialRoute: AppRoutes.authentication,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Teacher'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).at(0),
+        'karim.elsayed@nctu.edu.eg',
+      );
+      await tester.enterText(find.byType(TextFormField).at(1), 'nctu2026');
+      await tester.tap(find.text('Sign In to ClassTrack'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text(cs402.displayTitle));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Launch Session'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('±4m · Ready'), findsOneWidget);
+      expect(locationService.hasServiceStatusListeners, isTrue);
+
+      // Simulate OS Quick Settings toggling GPS OFF while Screen 05 is visible
+      locationService.emitServiceStatus(false);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Location Off'), findsOneWidget);
+      expect(
+        find.text(LocationService.serviceDisabledMessage),
+        findsOneWidget,
+      );
+
+      // Test 3: Attempting to start session while GPS is disabled is blocked
+      await tester.tap(find.text('Start Session'));
+      await tester.pumpAndSettle();
+      expect(find.text('SESSION ACTIVE'), findsNothing);
+      expect(
+        find.text(LocationService.serviceDisabledMessage),
+        findsOneWidget,
+      );
+
+      // App resumes after GPS re-enabled in OS Settings without tapping retry
+      locationService.setServiceEnabledSilent(true);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(find.text('±4m · Ready'), findsOneWidget);
+      expect(
+        find.text(LocationService.serviceDisabledMessage),
+        findsNothing,
+      );
+
+      // Navigating back cancels Screen 05 subscriptions cleanly
+      await tester.tap(find.byIcon(Icons.arrow_back));
+      await tester.pumpAndSettle();
+      expect(locationService.hasServiceStatusListeners, isFalse);
+      expect(locationService.hasForegroundResumeListeners, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

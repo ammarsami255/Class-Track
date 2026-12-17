@@ -63,8 +63,7 @@ enum SystemErrorCase {
         icon: Icons.location_off,
         title: customTitle ?? 'Location Services Disabled',
         description:
-            customDescription ??
-            'Turn on device GPS to verify your distance from the classroom and record attendance.',
+            customDescription ?? LocationService.serviceDisabledMessage,
         primaryActionLabel: 'Enable Location',
         secondaryActionLabel: 'Return to Classes',
       ),

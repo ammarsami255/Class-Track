@@ -28,13 +28,23 @@ class LocationQuizScreen extends StatefulWidget {
 }
 
 class _LocationQuizScreenState extends State<LocationQuizScreen> {
+  LocationQuizViewModel? _viewModel;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      context.read<LocationQuizViewModel>().initialize(widget.args);
+      final LocationQuizViewModel vm = context.read<LocationQuizViewModel>();
+      _viewModel = vm;
+      vm.initialize(widget.args);
     });
+  }
+
+  @override
+  void dispose() {
+    _viewModel?.stopLocationMonitoring();
+    super.dispose();
   }
 
   Future<void> _handleSubmit(LocationQuizViewModel viewModel) async {
@@ -105,7 +115,9 @@ class _LocationQuizScreenState extends State<LocationQuizScreen> {
               canSubmit:
                   viewModel.isAllAnswered &&
                   !viewModel.isExpired &&
-                  !viewModel.isSubmitting,
+                  !viewModel.isSubmitting &&
+                  (widget.args.isPreviewMode ||
+                      !viewModel.isLocationServiceDisabled),
               isSubmitting: viewModel.isSubmitting,
               onSubmitPressed: () => _handleSubmit(viewModel),
             ),

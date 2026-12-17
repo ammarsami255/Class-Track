@@ -412,4 +412,123 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'Screen 11 reacts to live GPS off/on while taking Mode 2 quiz and releases listeners cleanly',
+    (WidgetTester tester) async {
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository(store);
+      final MockQuizRepository quizRepo = MockQuizRepository();
+      final MockLocationService locationService = MockLocationService();
+      final ClassSummary cs402 = store.classes.first;
+
+      final Quiz quiz = await quizRepo.createQuizWithQuestions(
+        quiz: const Quiz(
+          quizId: 'quiz_gps_screen11',
+          sessionId: '',
+          classId: 'class_cs402',
+          teacherId: 'teacher_fac_1042',
+          title: 'GPS Guarded Quiz',
+          description: 'Must remain inside GPS radius.',
+          questionCount: 1,
+          totalMarks: 2,
+          passingScorePercent: 50,
+        ),
+        questions: const <QuizQuestion>[
+          QuizQuestion(
+            questionId: 'q1',
+            order: 0,
+            type: QuizQuestionType.trueFalse,
+            prompt: 'Location services must be enabled during Mode 2 quiz.',
+            options: <String>['True', 'False'],
+            correctOptionIndices: <int>[0],
+            points: 2,
+          ),
+        ],
+      );
+
+      final AttendanceSession session = await attendanceRepo.startSession(
+        classId: cs402.id,
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationRestrictedQuiz,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 25,
+        duration: const Duration(minutes: 2),
+        quizId: quiz.quizId,
+      );
+      final Quiz boundQuiz = quiz.copyWith(sessionId: session.sessionId);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: AppProviders.createForTesting(
+            store: store,
+            attendanceRepository: attendanceRepo,
+            quizRepository: quizRepo,
+            locationService: locationService,
+          ),
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            onGenerateRoute: AppRouter.onGenerateRoute,
+            home: LocationQuizScreen(
+              args: LocationQuizArgs(
+                classSummary: cs402,
+                quiz: boundQuiz,
+                preloadedQuestions: await quizRepo.fetchQuizQuestions(quiz.quizId),
+                session: session,
+                student: student,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Answer the question while GPS is on
+      await tester.tap(find.text('True'));
+      await tester.pump();
+      expect(find.text('0m / 25m · Inside area'), findsOneWidget);
+
+      final ElevatedButton submitBtnReady = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Submit Quiz & Attendance'),
+      );
+      expect(submitBtnReady.onPressed, isNotNull);
+
+      // GPS toggled off mid-quiz -> immediate warning banner & blocked submission
+      locationService.emitServiceStatus(false);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(
+        find.text(LocationService.serviceDisabledMessage),
+        findsWidgets,
+      );
+      final ElevatedButton submitBtnBlocked = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Submit Quiz & Attendance'),
+      );
+      expect(submitBtnBlocked.onPressed, isNull);
+
+      // GPS toggled back on -> automatic recovery
+      locationService.emitServiceStatus(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('0m / 25m · Inside area'), findsOneWidget);
+      final ElevatedButton submitBtnRestored = tester.widget<ElevatedButton>(
+        find.widgetWithText(ElevatedButton, 'Submit Quiz & Attendance'),
+      );
+      expect(submitBtnRestored.onPressed, isNotNull);
+
+      // Unmount releases listeners cleanly
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      expect(locationService.hasServiceStatusListeners, isFalse);
+      expect(locationService.hasForegroundResumeListeners, isFalse);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }

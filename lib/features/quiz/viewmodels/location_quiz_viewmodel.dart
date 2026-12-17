@@ -106,6 +106,10 @@ class LocationQuizViewModel extends ChangeNotifier {
   AttendanceRecord? _existingRecord;
   Timer? _countdownTimer;
   StreamSubscription<AttendanceSession?>? _sessionSub;
+  StreamSubscription<bool>? _serviceStatusSub;
+  StreamSubscription<void>? _foregroundResumeSub;
+  bool _isDisposed = false;
+  int _locationRequestToken = 0;
 
   Quiz? get quiz => _quiz;
   List<QuizQuestion> get displayedQuestions =>
@@ -128,6 +132,11 @@ class LocationQuizViewModel extends ChangeNotifier {
           (_liveSession != null &&
               _liveSession!.status != AttendanceSessionStatus.active));
   bool get _isPreviewMode => _args?.isPreviewMode ?? false;
+  bool get isLocationServiceDisabled =>
+      !_isPreviewMode &&
+      _args?.session != null &&
+      (_locationErrorType == LocationErrorType.serviceDisabled ||
+          !_locationService.isServiceEnabled);
 
   String? get recoveryActionLabel {
     final LocationErrorType? type = _locationErrorType;
@@ -220,11 +229,14 @@ class LocationQuizViewModel extends ChangeNotifier {
     _countdownTimer?.cancel();
     await _sessionSub?.cancel();
     _sessionSub = null;
+    await _cancelLocationMonitoring();
 
     _args = args;
     _isLoading = true;
     _isSubmitting = false;
     _errorMessage = null;
+    _studentLocation = null;
+    _distanceMeters = null;
     _locationErrorMessage = null;
     _locationErrorType = null;
     _isNetworkError = false;
@@ -234,7 +246,7 @@ class LocationQuizViewModel extends ChangeNotifier {
     _answersByQuestionId.clear();
     _displayedMcqOptionsByQuestion.clear();
     _shuffledRightChoicesByQuestion.clear();
-    notifyListeners();
+    _safeNotify();
 
     try {
       Quiz? resolvedQuiz = args.quiz;
@@ -347,10 +359,11 @@ class LocationQuizViewModel extends ChangeNotifier {
 
       _startCountdownTimer();
       _isLoading = false;
-      notifyListeners();
+      _safeNotify();
 
       if (!args.isPreviewMode && args.session != null && !isExpired) {
         await refreshLocation();
+        _attachLocationMonitoring();
       }
     } catch (error) {
       _isNetworkError = _looksLikeNetworkError(error);
@@ -398,14 +411,104 @@ class LocationQuizViewModel extends ChangeNotifier {
     });
   }
 
+  void _attachLocationMonitoring() {
+    unawaited(_serviceStatusSub?.cancel());
+    unawaited(_foregroundResumeSub?.cancel());
+    _serviceStatusSub = _locationService.serviceStatusStream.listen((
+      bool enabled,
+    ) {
+      if (_isDisposed ||
+          _isPreviewMode ||
+          _existingSubmission != null ||
+          (_liveSession ?? _args?.session) == null) {
+        return;
+      }
+      if (!enabled) {
+        _applyServiceDisabledState(setActionError: false);
+      } else if (!isExpired) {
+        unawaited(refreshLocation());
+      }
+    });
+    _foregroundResumeSub = _locationService.onForegroundResume.listen((_) {
+      if (_isDisposed ||
+          _isPreviewMode ||
+          _existingSubmission != null ||
+          (_liveSession ?? _args?.session) == null ||
+          isExpired) {
+        return;
+      }
+      unawaited(_verifyLocationAccessOnResume());
+    });
+  }
+
+  void _applyServiceDisabledState({required bool setActionError}) {
+    _locationRequestToken++;
+    _studentLocation = null;
+    _distanceMeters = null;
+    _locationErrorType = LocationErrorType.serviceDisabled;
+    _locationErrorMessage = LocationService.serviceDisabledMessage;
+    _isNetworkError = false;
+    if (setActionError) {
+      _errorMessage = LocationService.serviceDisabledMessage;
+    } else if (_errorMessage == LocationService.serviceDisabledMessage) {
+      _errorMessage = null;
+    }
+    _safeNotify();
+  }
+
+  Future<void> _verifyLocationAccessOnResume() async {
+    final AttendanceSession? session = _liveSession ?? _args?.session;
+    if (session == null || _isPreviewMode || _existingSubmission != null) {
+      return;
+    }
+    final LocationErrorType? accessError = await _locationService
+        .checkAccessWithoutPrompt();
+    if (_isDisposed || _isPreviewMode || _existingSubmission != null) return;
+
+    if (accessError != null) {
+      _locationRequestToken++;
+      _studentLocation = null;
+      _distanceMeters = null;
+      _locationErrorType = accessError;
+      _locationErrorMessage = LocationService.messageForError(accessError);
+      _isNetworkError = false;
+      _safeNotify();
+      return;
+    }
+
+    if (_studentLocation == null || _locationErrorType != null) {
+      await refreshLocation();
+    }
+  }
+
+  Future<void> _cancelLocationMonitoring() async {
+    _locationRequestToken++;
+    final StreamSubscription<bool>? serviceSub = _serviceStatusSub;
+    final StreamSubscription<void>? resumeSub = _foregroundResumeSub;
+    _serviceStatusSub = null;
+    _foregroundResumeSub = null;
+    await Future.wait(<Future<void>>[
+      if (serviceSub != null) serviceSub.cancel(),
+      if (resumeSub != null) resumeSub.cancel(),
+    ]);
+  }
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
+  }
+
   Future<void> refreshLocation() async {
     final AttendanceSession? session = _liveSession ?? _args?.session;
     if (session == null || _isPreviewMode) return;
 
+    final int requestToken = ++_locationRequestToken;
     _locationErrorMessage = null;
     _locationErrorType = null;
     try {
       final LocationReading reading = await _locationService.getCurrentLocation();
+      if (_isDisposed || requestToken != _locationRequestToken) return;
       _studentLocation = reading;
       _distanceMeters = session.teacherLocation.distanceMetersTo(
         reading.coordinates,
@@ -414,13 +517,19 @@ class LocationQuizViewModel extends ChangeNotifier {
         _errorMessage = null;
       }
     } on LocationException catch (e) {
+      if (_isDisposed || requestToken != _locationRequestToken) return;
+      _studentLocation = null;
+      _distanceMeters = null;
       _locationErrorType = e.type;
       _locationErrorMessage = e.message;
     } catch (_) {
+      if (_isDisposed || requestToken != _locationRequestToken) return;
+      _studentLocation = null;
+      _distanceMeters = null;
       _locationErrorType = LocationErrorType.unavailable;
       _locationErrorMessage = 'Unable to verify GPS location.';
     }
-    notifyListeners();
+    _safeNotify();
   }
 
   /// Launches the appropriate OS recovery surface when GPS fails on Screen 11.
@@ -428,8 +537,12 @@ class LocationQuizViewModel extends ChangeNotifier {
     switch (_locationErrorType) {
       case LocationErrorType.serviceDisabled:
         await _locationService.openLocationSettings();
+        await _verifyLocationAccessOnResume();
+        return;
       case LocationErrorType.permissionDeniedForever:
         await _locationService.openAppSettings();
+        await _verifyLocationAccessOnResume();
+        return;
       case LocationErrorType.permissionDenied:
       case LocationErrorType.mockedLocation:
       case LocationErrorType.unavailable:
@@ -556,18 +669,34 @@ class LocationQuizViewModel extends ChangeNotifier {
     }
 
     if (!args.isPreviewMode && args.session != null) {
+      final bool gpsEnabled = await _locationService.isLocationServiceEnabled();
+      if (_isDisposed) return null;
+      if (!gpsEnabled) {
+        _applyServiceDisabledState(setActionError: true);
+        return null;
+      }
+
       await refreshLocation();
-      if (_locationErrorMessage != null) {
+      if (_isDisposed) return null;
+      if (_locationErrorMessage != null || _studentLocation == null) {
         _isNetworkError = false;
-        _errorMessage = _locationErrorMessage;
-        notifyListeners();
+        _errorMessage =
+            _locationErrorMessage ?? LocationService.serviceDisabledMessage;
+        _safeNotify();
+        return null;
+      }
+      final bool stillEnabled = await _locationService
+          .isLocationServiceEnabled();
+      if (_isDisposed) return null;
+      if (!stillEnabled) {
+        _applyServiceDisabledState(setActionError: true);
         return null;
       }
       if (!isWithinAllowedRadius) {
         _isNetworkError = false;
         _errorMessage =
             'Outside allowed area (${_distanceMeters?.round() ?? '--'}m / ${args.session!.allowedRadius.round()}m).';
-        notifyListeners();
+        _safeNotify();
         return null;
       }
     }
@@ -658,10 +787,18 @@ class LocationQuizViewModel extends ChangeNotifier {
         text.contains('unavailable');
   }
 
+  void stopLocationMonitoring() {
+    unawaited(_cancelLocationMonitoring());
+  }
+
   @override
   void dispose() {
+    _isDisposed = true;
     _countdownTimer?.cancel();
+    _countdownTimer = null;
     unawaited(_sessionSub?.cancel());
+    _sessionSub = null;
+    unawaited(_cancelLocationMonitoring());
     super.dispose();
   }
 }

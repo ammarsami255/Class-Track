@@ -87,6 +87,7 @@ abstract final class AppProviders {
     return _buildProviders(
       permissionsService: resolvedPermissions,
       locationService: resolvedLocation,
+      disposeOwnedLocationService: locationService == null,
       authRepository: resolvedAuthRepo,
       userRepository: resolvedUserRepo,
       profileRepository: resolvedProfileRepo,
@@ -145,6 +146,7 @@ abstract final class AppProviders {
     return _buildProviders(
       permissionsService: resolvedPermissions,
       locationService: resolvedLocation,
+      disposeOwnedLocationService: false,
       authRepository: resolvedAuthRepo,
       userRepository: resolvedUserRepo,
       profileRepository: resolvedProfileRepo,
@@ -158,6 +160,7 @@ abstract final class AppProviders {
   static List<SingleChildWidget> _buildProviders({
     required DevicePermissionsService permissionsService,
     required LocationService locationService,
+    required bool disposeOwnedLocationService,
     required AuthRepository authRepository,
     required UserRepository userRepository,
     required ProfileRepository profileRepository,
@@ -168,7 +171,12 @@ abstract final class AppProviders {
   }) {
     return <SingleChildWidget>[
       Provider<DevicePermissionsService>.value(value: permissionsService),
-      Provider<LocationService>.value(value: locationService),
+      disposeOwnedLocationService
+          ? Provider<LocationService>(
+              create: (_) => locationService,
+              dispose: (_, LocationService service) => service.dispose(),
+            )
+          : Provider<LocationService>.value(value: locationService),
       Provider<AuthRepository>.value(value: authRepository),
       Provider<UserRepository>.value(value: userRepository),
       Provider<ProfileRepository>.value(value: profileRepository),

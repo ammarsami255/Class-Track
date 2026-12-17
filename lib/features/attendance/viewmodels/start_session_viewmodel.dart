@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../../core/services/location_service.dart';
@@ -41,6 +43,10 @@ class StartSessionViewModel extends ChangeNotifier {
   bool _isStarting = false;
   String? _errorMessage;
   AttendanceSession? _startedSession;
+  StreamSubscription<bool>? _serviceStatusSub;
+  StreamSubscription<void>? _foregroundResumeSub;
+  bool _isDisposed = false;
+  int _locationRequestToken = 0;
 
   ClassSummary? get classSummary => _classSummary;
   AttendanceSessionMode get selectedMode => _selectedMode;
@@ -81,6 +87,10 @@ class StartSessionViewModel extends ChangeNotifier {
       ? '${_savedQuizResult!.quiz.questionCount} question${_savedQuizResult!.quiz.questionCount == 1 ? '' : 's'} · ${formatQuizMarks(_savedQuizResult!.quiz.totalMarks)} pts ready'
       : 'No quiz configured · Tap Edit Quiz';
 
+  bool get isLocationServiceDisabled =>
+      _locationErrorType == LocationErrorType.serviceDisabled ||
+      !_locationService.isServiceEnabled;
+
   String get gpsAccuracyStatusText {
     if (_isLocating) return 'Locating...';
     if (_locationReading != null) return _locationReading!.accuracyBadgeLabel;
@@ -91,6 +101,62 @@ class StartSessionViewModel extends ChangeNotifier {
       LocationErrorType.mockedLocation => 'Mock GPS Blocked',
       LocationErrorType.unavailable || null => 'GPS Unavailable',
     };
+  }
+
+  void _attachLocationMonitoring() {
+    unawaited(_serviceStatusSub?.cancel());
+    unawaited(_foregroundResumeSub?.cancel());
+    _serviceStatusSub = _locationService.serviceStatusStream.listen((
+      bool enabled,
+    ) {
+      if (_isDisposed || _classSummary == null) return;
+      if (!enabled) {
+        _applyServiceDisabledState(setActionError: false);
+      } else {
+        unawaited(captureTeacherLocation());
+      }
+    });
+    _foregroundResumeSub = _locationService.onForegroundResume.listen((_) {
+      if (_isDisposed || _classSummary == null) return;
+      unawaited(_verifyLocationAccessOnResume());
+    });
+  }
+
+  void _applyServiceDisabledState({required bool setActionError}) {
+    _locationRequestToken++;
+    _locationReading = null;
+    _isLocating = false;
+    _locationErrorType = LocationErrorType.serviceDisabled;
+    _locationErrorMessage = LocationService.serviceDisabledMessage;
+    _errorMessage = setActionError ? LocationService.serviceDisabledMessage : null;
+    _safeNotify();
+  }
+
+  Future<void> _verifyLocationAccessOnResume() async {
+    final LocationErrorType? accessError = await _locationService
+        .checkAccessWithoutPrompt();
+    if (_isDisposed || _classSummary == null) return;
+
+    if (accessError != null) {
+      _locationRequestToken++;
+      _locationReading = null;
+      _isLocating = false;
+      _locationErrorType = accessError;
+      _locationErrorMessage = LocationService.messageForError(accessError);
+      _errorMessage = null;
+      _safeNotify();
+      return;
+    }
+
+    if (_locationReading == null || _locationErrorType != null) {
+      await captureTeacherLocation();
+    }
+  }
+
+  void _safeNotify() {
+    if (!_isDisposed) {
+      notifyListeners();
+    }
   }
 
   Future<void> initialize(ClassSummary summary) async {
@@ -106,7 +172,8 @@ class StartSessionViewModel extends ChangeNotifier {
     _errorMessage = null;
     _locationErrorType = null;
     _locationErrorMessage = null;
-    notifyListeners();
+    _attachLocationMonitoring();
+    _safeNotify();
     await captureTeacherLocation();
   }
 
@@ -132,35 +199,47 @@ class StartSessionViewModel extends ChangeNotifier {
   }
 
   Future<void> captureTeacherLocation() async {
+    final int requestToken = ++_locationRequestToken;
     _isLocating = true;
     _locationErrorType = null;
     _locationErrorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
-      _locationReading = await _locationService.getCurrentLocation();
+      final LocationReading reading = await _locationService.getCurrentLocation();
+      if (_isDisposed || requestToken != _locationRequestToken) return;
+      _locationReading = reading;
+      if (_errorMessage == LocationService.serviceDisabledMessage) {
+        _errorMessage = null;
+      }
     } on LocationException catch (e) {
+      if (_isDisposed || requestToken != _locationRequestToken) return;
       _locationReading = null;
       _locationErrorType = e.type;
       _locationErrorMessage = e.message;
     } catch (_) {
+      if (_isDisposed || requestToken != _locationRequestToken) return;
       _locationReading = null;
       _locationErrorType = LocationErrorType.unavailable;
       _locationErrorMessage =
           'Unable to capture teacher GPS position. Try again.';
     } finally {
-      _isLocating = false;
-      notifyListeners();
+      if (!_isDisposed && requestToken == _locationRequestToken) {
+        _isLocating = false;
+        _safeNotify();
+      }
     }
   }
 
   Future<void> openRecoverySettings() async {
     if (_locationErrorType == LocationErrorType.serviceDisabled) {
       await _locationService.openLocationSettings();
+      await _verifyLocationAccessOnResume();
       return;
     }
     if (_locationErrorType == LocationErrorType.permissionDeniedForever) {
       await _locationService.openAppSettings();
+      await _verifyLocationAccessOnResume();
       return;
     }
     await captureTeacherLocation();
@@ -170,7 +249,14 @@ class StartSessionViewModel extends ChangeNotifier {
     final ClassSummary? summary = _classSummary;
     if (summary == null) {
       _errorMessage = 'Class details are missing for this session.';
-      notifyListeners();
+      _safeNotify();
+      return null;
+    }
+
+    final bool gpsEnabled = await _locationService.isLocationServiceEnabled();
+    if (_isDisposed) return null;
+    if (!gpsEnabled) {
+      _applyServiceDisabledState(setActionError: true);
       return null;
     }
 
@@ -178,19 +264,36 @@ class StartSessionViewModel extends ChangeNotifier {
         !hasCompleteQuiz) {
       _errorMessage =
           'Create and save a quiz before starting a Mode 2 session.';
-      notifyListeners();
+      _safeNotify();
       return null;
     }
 
-    if (_locationReading == null) {
+    final LocationErrorType? accessError = await _locationService
+        .checkAccessWithoutPrompt();
+    if (_isDisposed) return null;
+    if (accessError == LocationErrorType.serviceDisabled) {
+      _applyServiceDisabledState(setActionError: true);
+      return null;
+    }
+
+    if (_locationReading == null || accessError != null) {
       await captureTeacherLocation();
+      if (_isDisposed) return null;
       if (_locationReading == null) {
         _errorMessage =
             _locationErrorMessage ??
             'Teacher GPS location is required before starting a session.';
-        notifyListeners();
+        _safeNotify();
         return null;
       }
+    }
+
+    final bool stillEnabledBeforeWrite = await _locationService
+        .isLocationServiceEnabled();
+    if (_isDisposed) return null;
+    if (!stillEnabledBeforeWrite) {
+      _applyServiceDisabledState(setActionError: true);
+      return null;
     }
 
     final AuthUser resolvedTeacher =
@@ -205,7 +308,7 @@ class StartSessionViewModel extends ChangeNotifier {
 
     _isStarting = true;
     _errorMessage = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
       final AttendanceSession created = await _attendanceRepository.startSession(
@@ -221,18 +324,27 @@ class StartSessionViewModel extends ChangeNotifier {
       );
       _startedSession = created;
       _isStarting = false;
-      notifyListeners();
+      _safeNotify();
       return created;
     } catch (_) {
       _errorMessage =
           'Unable to start attendance session. Verify connection and permissions.';
       _isStarting = false;
-      notifyListeners();
+      _safeNotify();
       return null;
     }
   }
 
-  void clear() {
+  void stopLocationMonitoring() {
+    _locationRequestToken++;
+    unawaited(_serviceStatusSub?.cancel());
+    _serviceStatusSub = null;
+    unawaited(_foregroundResumeSub?.cancel());
+    _foregroundResumeSub = null;
+  }
+
+  void clear({bool notify = true}) {
+    stopLocationMonitoring();
     _classSummary = null;
     _savedQuizResult = null;
     _locationReading = null;
@@ -242,6 +354,15 @@ class StartSessionViewModel extends ChangeNotifier {
     _locationErrorMessage = null;
     _isLocating = false;
     _isStarting = false;
-    notifyListeners();
+    if (notify) {
+      _safeNotify();
+    }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    stopLocationMonitoring();
+    super.dispose();
   }
 }

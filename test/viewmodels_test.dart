@@ -2439,6 +2439,287 @@ void main() {
       },
     );
   });
+
+  group('Real-time GPS & Location Services Monitoring (Tests 1-6)', () {
+    const AuthUser teacher = AuthUser(
+      uid: 'teacher_fac_1042',
+      fullName: 'Dr. Karim El-Sayed',
+      role: UserRole.teacher,
+      academicId: 'FAC-1042',
+      email: 'karim.elsayed@nctu.edu.eg',
+    );
+    const AuthUser student = AuthUser(
+      uid: 'student_20231408',
+      fullName: 'Tariq Mansour',
+      role: UserRole.student,
+      academicId: '20231408',
+      email: 'tariq.mansour@nctu.edu.eg',
+    );
+
+    test(
+      'StartSessionViewModel detects live GPS off/on, blocks stale startSession, distinguishes permission errors, and checks resume',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository(store);
+        final MockLocationService locationService = MockLocationService();
+        final ClassSummary cs402 = store.classes.first;
+
+        final StartSessionViewModel vm = StartSessionViewModel(
+          attendanceRepo,
+          locationService,
+        );
+
+        // Test 1: Starts normally with GPS enabled
+        await vm.initialize(cs402);
+        vm.selectMode(AttendanceSessionMode.locationPunchIn);
+        expect(vm.locationReading, isNotNull);
+        expect(vm.isLocationServiceDisabled, isFalse);
+
+        // Test 2: Turning GPS off live clears cached coordinates & surfaces exact message
+        locationService.emitServiceStatus(false);
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.locationReading, isNull);
+        expect(vm.gpsAccuracyStatusText, 'Location Off');
+        expect(vm.locationErrorType, LocationErrorType.serviceDisabled);
+        expect(
+          vm.locationErrorMessage,
+          LocationService.serviceDisabledMessage,
+        );
+        expect(vm.isLocationServiceDisabled, isTrue);
+
+        // Test 3: Attempting action while GPS disabled is blocked (no stale cache fallback)
+        final AttendanceSession? blocked = await vm.startSession(teacher);
+        expect(blocked, isNull);
+        expect(vm.errorMessage, LocationService.serviceDisabledMessage);
+
+        // Test 5 variant during recovery: GPS returns while permission is denied -> distinct message
+        locationService.permissionAccessError =
+            LocationErrorType.permissionDenied;
+        locationService.emitServiceStatus(true);
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.locationReading, isNull);
+        expect(vm.locationErrorType, LocationErrorType.permissionDenied);
+        expect(vm.gpsAccuracyStatusText, 'Permission Denied');
+        expect(
+          vm.locationErrorMessage,
+          LocationService.permissionDeniedMessage,
+        );
+        expect(
+          vm.locationErrorMessage,
+          isNot(LocationService.serviceDisabledMessage),
+        );
+
+        // Test 4 & Resume: Permission granted + foreground resume recovers automatically
+        locationService.permissionAccessError = null;
+        await locationService.handleAppResumed();
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.locationReading, isNotNull);
+        expect(vm.locationErrorType, isNull);
+        expect(vm.isLocationServiceDisabled, isFalse);
+
+        // Background permission revocation check on resume
+        locationService.permissionAccessError =
+            LocationErrorType.permissionDeniedForever;
+        await locationService.handleAppResumed();
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.locationReading, isNull);
+        expect(vm.locationErrorType, LocationErrorType.permissionDeniedForever);
+        expect(
+          vm.locationErrorMessage,
+          LocationService.permissionDeniedForeverMessage,
+        );
+
+        // Restore permission, resume, and start session successfully
+        locationService.permissionAccessError = null;
+        await locationService.handleAppResumed();
+        await Future<void>.delayed(Duration.zero);
+        final AttendanceSession? started = await vm.startSession(teacher);
+        expect(started, isNotNull);
+
+        // Background GPS off while already ready -> silent state change detected on resume
+        locationService.setServiceEnabledSilent(false);
+        await locationService.handleAppResumed();
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.locationReading, isNull);
+        expect(vm.locationErrorType, LocationErrorType.serviceDisabled);
+
+        vm.dispose();
+        expect(locationService.hasServiceStatusListeners, isFalse);
+        expect(locationService.hasForegroundResumeListeners, isFalse);
+      },
+    );
+
+    test(
+      'Mode1PunchInViewModel and LocationQuizViewModel react live to GPS off/on, block actions, and release subscriptions',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository(store);
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final MockLocationService locationService = MockLocationService();
+        final ClassSummary cs402 = store.classes.first;
+
+        final AttendanceSession mode1Session = await attendanceRepo.startSession(
+          classId: cs402.id,
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationPunchIn,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(seconds: 120),
+        );
+
+        final Mode1PunchInViewModel punchVm = Mode1PunchInViewModel(
+          attendanceRepo,
+          locationService,
+        );
+        await punchVm.initialize(
+          Mode1PunchInArgs(
+            classSummary: cs402,
+            session: mode1Session,
+            student: student,
+          ),
+        );
+        expect(punchVm.distanceMeters, isNotNull);
+        expect(punchVm.accuracyDisplayText, '±4m');
+
+        // Turn GPS off live -> clears cached distance & accuracy, blocks punchIn
+        locationService.emitServiceStatus(false);
+        await Future<void>.delayed(Duration.zero);
+        expect(punchVm.distanceMeters, isNull);
+        expect(punchVm.distanceDisplayText, 'Unavailable');
+        expect(punchVm.accuracyDisplayText, '--');
+        expect(punchVm.errorMessage, LocationService.serviceDisabledMessage);
+        expect(punchVm.isLocationServiceDisabled, isTrue);
+        expect(await punchVm.punchIn(), isNull);
+        expect(
+          await attendanceRepo.getStudentSessionRecord(
+            sessionId: mode1Session.sessionId,
+            studentId: student.uid,
+          ),
+          isNull,
+        );
+
+        // Turn GPS back on live -> recovers telemetry automatically & allows punch-in
+        locationService.emitServiceStatus(true);
+        await Future<void>.delayed(Duration.zero);
+        expect(punchVm.distanceMeters, isNotNull);
+        expect(punchVm.isLocationServiceDisabled, isFalse);
+        expect(await punchVm.punchIn(), isNotNull);
+
+        // Mode 2 Quiz reactive GPS off/on & blocking
+        final Quiz quiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_gps_live',
+            sessionId: '',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'Live GPS Quiz',
+            description: 'GPS monitoring test.',
+            questionCount: 1,
+            totalMarks: 2,
+            passingScorePercent: 50,
+          ),
+          questions: const <QuizQuestion>[
+            QuizQuestion(
+              questionId: 'q1',
+              order: 0,
+              type: QuizQuestionType.trueFalse,
+              prompt: 'True?',
+              options: <String>['True', 'False'],
+              correctOptionIndices: <int>[0],
+              points: 2,
+            ),
+          ],
+        );
+        final AttendanceSession mode2Session = await attendanceRepo.startSession(
+          classId: cs402.id,
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(seconds: 120),
+          quizId: quiz.quizId,
+        );
+
+        final LocationQuizViewModel quizVm = LocationQuizViewModel(
+          quizRepo,
+          attendanceRepo,
+          locationService,
+        );
+        await quizVm.initialize(
+          LocationQuizArgs(
+            classSummary: cs402,
+            quiz: quiz.copyWith(sessionId: mode2Session.sessionId),
+            preloadedQuestions: await quizRepo.fetchQuizQuestions(quiz.quizId),
+            session: mode2Session,
+            student: student,
+          ),
+        );
+        quizVm.selectOption(quizVm.displayedQuestions.first, 0);
+        expect(quizVm.distanceMeters, isNotNull);
+
+        locationService.emitServiceStatus(false);
+        await Future<void>.delayed(Duration.zero);
+        expect(quizVm.distanceMeters, isNull);
+        expect(
+          quizVm.locationErrorMessage,
+          LocationService.serviceDisabledMessage,
+        );
+        expect(quizVm.isLocationServiceDisabled, isTrue);
+        expect(await quizVm.submitQuiz(), isNull);
+        expect(
+          await quizRepo.getStudentSubmission(
+            sessionId: mode2Session.sessionId,
+            studentId: student.uid,
+          ),
+          isNull,
+        );
+
+        // Recover with GPS enabled + permission still ok
+        locationService.emitServiceStatus(true);
+        await Future<void>.delayed(Duration.zero);
+        expect(quizVm.distanceMeters, isNotNull);
+        expect(quizVm.isLocationServiceDisabled, isFalse);
+
+        // ErrorEdgeCaseViewModel switches from gpsOff -> gpsDenied if permission still denied on GPS enable
+        final ErrorEdgeCaseViewModel errorVm = ErrorEdgeCaseViewModel(
+          locationService,
+          MockDevicePermissionsService(),
+        );
+        errorVm.initialize(
+          const ErrorEdgeCaseArgs(
+            initialCase: SystemErrorCase.gpsOff,
+            courseCode: 'CS402',
+          ),
+        );
+        locationService.permissionAccessError =
+            LocationErrorType.permissionDenied;
+        locationService.emitServiceStatus(true);
+        await Future<void>.delayed(Duration.zero);
+        expect(errorVm.selectedCase, SystemErrorCase.gpsDenied);
+        expect(errorVm.resolved, isFalse);
+
+        locationService.permissionAccessError = null;
+        await locationService.handleAppResumed();
+        await Future<void>.delayed(Duration.zero);
+        expect(errorVm.resolved, isTrue);
+
+        // Test 6: Clean disposal leaves zero dangling listeners on LocationService
+        punchVm.dispose();
+        quizVm.dispose();
+        errorVm.dispose();
+        expect(locationService.hasServiceStatusListeners, isFalse);
+        expect(locationService.hasForegroundResumeListeners, isFalse);
+      },
+    );
+  });
 }
 
 class _FailingAttendanceRepository implements AttendanceRepository {

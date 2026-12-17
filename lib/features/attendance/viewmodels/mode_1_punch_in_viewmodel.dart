@@ -62,6 +62,10 @@ class Mode1PunchInViewModel extends ChangeNotifier {
 
   Timer? _countdownTimer;
   StreamSubscription<AttendanceSession?>? _sessionSub;
+  StreamSubscription<bool>? _serviceStatusSub;
+  StreamSubscription<void>? _foregroundResumeSub;
+  bool _isDisposed = false;
+  int _locationRequestToken = 0;
 
   ClassSummary? get classSummary => _args?.classSummary;
   AuthUser? get student => _args?.student;
@@ -71,6 +75,9 @@ class Mode1PunchInViewModel extends ChangeNotifier {
   double? get distanceMeters => _distanceMeters;
   double? get gpsAccuracyMeters => _lastReading?.accuracyMeters;
   LocationErrorType? get locationErrorType => _locationErrorType;
+  bool get isLocationServiceDisabled =>
+      _locationErrorType == LocationErrorType.serviceDisabled ||
+      !_locationService.isServiceEnabled;
   String? get errorMessage => _errorMessage;
   int get remainingSeconds => _remainingSeconds;
   int get totalDurationSeconds =>
@@ -210,9 +217,84 @@ class Mode1PunchInViewModel extends ChangeNotifier {
           });
 
       await refreshLocation();
+      _attachLocationMonitoring();
     } catch (_) {
       _uiState = PunchInUiState.expired;
       _errorMessage = 'Unable to load attendance session.';
+      _safeNotify();
+    }
+  }
+
+  void _attachLocationMonitoring() {
+    unawaited(_serviceStatusSub?.cancel());
+    unawaited(_foregroundResumeSub?.cancel());
+    _serviceStatusSub = _locationService.serviceStatusStream.listen((
+      bool enabled,
+    ) {
+      if (_isDisposed || _session == null) return;
+      if (_uiState == PunchInUiState.alreadyRecorded ||
+          _uiState == PunchInUiState.accepted ||
+          _uiState == PunchInUiState.expired) {
+        return;
+      }
+      if (!enabled) {
+        _applyServiceDisabledState();
+      } else {
+        unawaited(refreshLocation());
+      }
+    });
+    _foregroundResumeSub = _locationService.onForegroundResume.listen((_) {
+      if (_isDisposed || _session == null) return;
+      if (_uiState == PunchInUiState.alreadyRecorded ||
+          _uiState == PunchInUiState.accepted ||
+          _uiState == PunchInUiState.expired) {
+        return;
+      }
+      unawaited(_verifyLocationAccessOnResume());
+    });
+  }
+
+  void _applyServiceDisabledState() {
+    _locationRequestToken++;
+    _lastReading = null;
+    _distanceMeters = null;
+    _locationErrorType = LocationErrorType.serviceDisabled;
+    _errorMessage = LocationService.serviceDisabledMessage;
+    if (_uiState == PunchInUiState.submitting) {
+      _uiState = _remainingSeconds > 0
+          ? PunchInUiState.ready
+          : PunchInUiState.expired;
+    }
+    _safeNotify();
+  }
+
+  Future<void> _verifyLocationAccessOnResume() async {
+    final LocationErrorType? accessError = await _locationService
+        .checkAccessWithoutPrompt();
+    if (_isDisposed || _session == null) return;
+    if (_uiState == PunchInUiState.alreadyRecorded ||
+        _uiState == PunchInUiState.accepted ||
+        _uiState == PunchInUiState.expired) {
+      return;
+    }
+
+    if (accessError != null) {
+      _locationRequestToken++;
+      _lastReading = null;
+      _distanceMeters = null;
+      _locationErrorType = accessError;
+      _errorMessage = LocationService.messageForError(accessError);
+      _safeNotify();
+      return;
+    }
+
+    if (_lastReading == null || _locationErrorType != null) {
+      await refreshLocation();
+    }
+  }
+
+  void _safeNotify() {
+    if (!_isDisposed) {
       notifyListeners();
     }
   }
@@ -221,32 +303,44 @@ class Mode1PunchInViewModel extends ChangeNotifier {
     final AttendanceSession? current = _session;
     if (current == null) return;
 
+    final int requestToken = ++_locationRequestToken;
     _locationErrorType = null;
     if (_uiState != PunchInUiState.rejected) {
       _errorMessage = null;
     }
     try {
       final LocationReading reading = await _locationService.getCurrentLocation();
+      if (_isDisposed || requestToken != _locationRequestToken) return;
       _lastReading = reading;
       _distanceMeters = current.teacherLocation.distanceMetersTo(
         reading.coordinates,
       );
     } on LocationException catch (e) {
+      if (_isDisposed || requestToken != _locationRequestToken) return;
+      _lastReading = null;
+      _distanceMeters = null;
       _locationErrorType = e.type;
       _errorMessage = e.message;
     } catch (_) {
+      if (_isDisposed || requestToken != _locationRequestToken) return;
+      _lastReading = null;
+      _distanceMeters = null;
       _locationErrorType = LocationErrorType.unavailable;
       _errorMessage = 'Unable to read device GPS coordinates.';
     }
-    notifyListeners();
+    _safeNotify();
   }
 
   Future<void> openRecoverySettings() async {
     switch (_locationErrorType) {
       case LocationErrorType.serviceDisabled:
         await _locationService.openLocationSettings();
+        await _verifyLocationAccessOnResume();
+        return;
       case LocationErrorType.permissionDeniedForever:
         await _locationService.openAppSettings();
+        await _verifyLocationAccessOnResume();
+        return;
       case LocationErrorType.permissionDenied:
       case LocationErrorType.mockedLocation:
       case LocationErrorType.unavailable:
@@ -271,17 +365,34 @@ class Mode1PunchInViewModel extends ChangeNotifier {
         _remainingSeconds <= 0) {
       _uiState = PunchInUiState.expired;
       _errorMessage = 'Session expired. Attendance window has closed.';
-      notifyListeners();
+      _safeNotify();
+      return null;
+    }
+
+    final bool gpsEnabled = await _locationService.isLocationServiceEnabled();
+    if (_isDisposed) return null;
+    if (!gpsEnabled) {
+      _applyServiceDisabledState();
       return null;
     }
 
     _uiState = PunchInUiState.submitting;
     _errorMessage = null;
     _locationErrorType = null;
-    notifyListeners();
+    _safeNotify();
 
     try {
+      final int requestToken = ++_locationRequestToken;
       final LocationReading reading = await _locationService.getCurrentLocation();
+      if (_isDisposed) return null;
+      final bool stillEnabled = await _locationService
+          .isLocationServiceEnabled();
+      if (_isDisposed) return null;
+      if (!stillEnabled || requestToken != _locationRequestToken) {
+        _applyServiceDisabledState();
+        return null;
+      }
+
       _lastReading = reading;
       _distanceMeters = current.teacherLocation.distanceMetersTo(
         reading.coordinates,
@@ -293,6 +404,7 @@ class Mode1PunchInViewModel extends ChangeNotifier {
             student: student,
             studentLocation: reading.coordinates,
           );
+      if (_isDisposed) return null;
       _recordedAttendance = record;
       _distanceMeters = record.distance;
 
@@ -304,17 +416,21 @@ class Mode1PunchInViewModel extends ChangeNotifier {
         _errorMessage =
             'Outside allowed area (${record.distance.round()}m / ${current.allowedRadius.round()}m).';
       }
-      notifyListeners();
+      _safeNotify();
       return record;
     } on LocationException catch (e) {
+      if (_isDisposed) return null;
+      _lastReading = null;
+      _distanceMeters = null;
       _locationErrorType = e.type;
       _errorMessage = e.message;
       _uiState = _remainingSeconds > 0
           ? PunchInUiState.ready
           : PunchInUiState.expired;
-      notifyListeners();
+      _safeNotify();
       return null;
     } on StateError catch (e) {
+      if (_isDisposed) return null;
       final String msg = e.message.toLowerCase();
       if (msg.contains('duplicate') || msg.contains('already')) {
         _uiState = PunchInUiState.alreadyRecorded;
@@ -323,15 +439,16 @@ class Mode1PunchInViewModel extends ChangeNotifier {
         _uiState = PunchInUiState.rejected;
         _errorMessage = e.message;
       }
-      notifyListeners();
+      _safeNotify();
       return null;
     } catch (_) {
+      if (_isDisposed) return null;
       _uiState = _remainingSeconds > 0
           ? PunchInUiState.ready
           : PunchInUiState.expired;
       _errorMessage =
           'Could not submit punch-in right now. Check connection and try again.';
-      notifyListeners();
+      _safeNotify();
       return null;
     }
   }
@@ -389,10 +506,20 @@ class Mode1PunchInViewModel extends ChangeNotifier {
   }
 
   Future<void> _cancelSubscriptions() async {
+    _locationRequestToken++;
     _countdownTimer?.cancel();
     _countdownTimer = null;
-    await _sessionSub?.cancel();
+    final StreamSubscription<AttendanceSession?>? sessionSub = _sessionSub;
+    final StreamSubscription<bool>? serviceSub = _serviceStatusSub;
+    final StreamSubscription<void>? resumeSub = _foregroundResumeSub;
     _sessionSub = null;
+    _serviceStatusSub = null;
+    _foregroundResumeSub = null;
+    await Future.wait(<Future<void>>[
+      if (sessionSub != null) sessionSub.cancel(),
+      if (serviceSub != null) serviceSub.cancel(),
+      if (resumeSub != null) resumeSub.cancel(),
+    ]);
   }
 
   void clear({bool notify = true}) {
@@ -407,15 +534,21 @@ class Mode1PunchInViewModel extends ChangeNotifier {
     _uiState = PunchInUiState.loading;
     _remainingSeconds = 0;
     if (notify) {
-      notifyListeners();
+      _safeNotify();
     }
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _countdownTimer?.cancel();
     _countdownTimer = null;
     unawaited(_sessionSub?.cancel());
+    _sessionSub = null;
+    unawaited(_serviceStatusSub?.cancel());
+    _serviceStatusSub = null;
+    unawaited(_foregroundResumeSub?.cancel());
+    _foregroundResumeSub = null;
     super.dispose();
   }
 }

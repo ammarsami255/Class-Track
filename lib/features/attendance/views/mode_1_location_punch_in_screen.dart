@@ -86,7 +86,9 @@ class _Mode1LocationPunchInScreenState extends State<Mode1LocationPunchInScreen>
           : _PunchInFooterButton(
               uiState: viewModel.uiState,
               label: viewModel.buttonLabel,
-              onPressed: viewModel.uiState == PunchInUiState.ready
+              onPressed:
+                  (viewModel.uiState == PunchInUiState.ready &&
+                      !viewModel.isLocationServiceDisabled)
                   ? viewModel.punchIn
                   : null,
             ),
