@@ -34,8 +34,8 @@ class _TeacherClassHistoryScreenState extends State<TeacherClassHistoryScreen> {
     });
   }
 
-  void _openFullSessionBreakdown(TeacherSessionHistoryItem item) {
-    Navigator.of(context).pushNamed(
+  Future<void> _openFullSessionBreakdown(TeacherSessionHistoryItem item) async {
+    await Navigator.of(context).pushNamed(
       AppRoutes.liveDashboard,
       arguments: LiveDashboardArgs(
         classSummary: widget.args.classSummary,
@@ -43,6 +43,11 @@ class _TeacherClassHistoryScreenState extends State<TeacherClassHistoryScreen> {
         teacher: widget.args.teacher,
       ),
     );
+    if (mounted) {
+      await context.read<TeacherClassHistoryViewModel>().loadHistory(
+        widget.args,
+      );
+    }
   }
 
   @override

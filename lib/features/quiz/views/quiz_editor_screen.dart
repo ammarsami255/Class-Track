@@ -211,17 +211,17 @@ class _QuizEditorScreenState extends State<QuizEditorScreen> {
                         return ChoiceChip(
                           label: Text(type.displayLabel),
                           selected: selected,
-                          selectedColor: AppColors.primaryContainer,
-                          backgroundColor: AppColors.surface,
+                          showCheckmark: false,
+                          selectedColor: AppColors.secondary,
+                          backgroundColor: AppColors.secondaryButton,
                           labelStyle: AppTypography.labelMd.copyWith(
                             color: selected
-                                ? AppColors.primary
-                                : AppColors.onSurfaceVariant,
+                                ? AppColors.onSecondary
+                                : AppColors.onSurface,
                           ),
-                          side: BorderSide(
-                            color: selected
-                                ? AppColors.primary
-                                : AppColors.outlineVariant,
+                          side: BorderSide.none,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.mdRadius,
                           ),
                           onSelected: (_) {
                             FocusScope.of(context).unfocus();
@@ -274,17 +274,26 @@ class _QuizEditorScreenState extends State<QuizEditorScreen> {
                         if (activeQuestion.type ==
                             QuizQuestionType.fillInTheBlank) ...<Widget>[
                           const SizedBox(width: AppSpacing.sm),
-                          TextButton.icon(
+                          ElevatedButton.icon(
                             onPressed: () => viewModel.insertBlankPlaceholder(
                               activeIndex,
                             ),
                             icon: const Icon(Icons.add, size: 16),
                             label: const Text('Insert Blank (___)'),
-                            style: TextButton.styleFrom(
-                              foregroundColor: AppColors.onSecondaryContainer,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: AppColors.secondaryButton,
+                              foregroundColor: AppColors.onSurface,
+                              elevation: 0,
+                              shadowColor: Colors.transparent,
+                              surfaceTintColor: Colors.transparent,
+                              side: BorderSide.none,
                               minimumSize: const Size(0, 32),
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppSpacing.xs,
+                                horizontal: AppSpacing.sm,
+                                vertical: 4,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: AppRadii.mdRadius,
                               ),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -564,26 +573,25 @@ class _HeaderChipButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: AppRadii.smRadius,
+      borderRadius: AppRadii.mdRadius,
       child: Container(
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.sm,
           vertical: 6,
         ),
         decoration: BoxDecoration(
-          color: AppColors.surfaceElevated,
-          borderRadius: AppRadii.smRadius,
-          border: Border.all(color: AppColors.outline),
+          color: AppColors.secondaryButton,
+          borderRadius: AppRadii.mdRadius,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Icon(icon, size: 15, color: AppColors.onSecondaryContainer),
+            Icon(icon, size: 15, color: AppColors.onSurface),
             const SizedBox(width: 4),
             Text(
               label,
               style: AppTypography.labelMd.copyWith(
-                color: AppColors.onSecondaryContainer,
+                color: AppColors.onSurface,
               ),
             ),
           ],
@@ -622,11 +630,10 @@ class _QuestionStepperButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColors.surfaceElevated : AppColors.surface,
+            color: selected
+                ? AppColors.secondary
+                : AppColors.secondaryButton,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.outlineVariant,
-            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -635,7 +642,9 @@ class _QuestionStepperButton extends StatelessWidget {
               Text(
                 label,
                 style: AppTypography.labelLg.tabular.copyWith(
-                  color: selected ? AppColors.primary : AppColors.onSurface,
+                  color: selected
+                      ? AppColors.onSecondary
+                      : AppColors.onSurface,
                 ),
               ),
               if (isComplete) ...<Widget>[
@@ -676,9 +685,8 @@ class _AddQuestionPillButton extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: AppColors.secondaryContainer,
+          color: AppColors.secondary,
           borderRadius: AppRadii.mdRadius,
-          border: Border.all(color: AppColors.secondary),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -686,13 +694,13 @@ class _AddQuestionPillButton extends StatelessWidget {
             const Icon(
               Icons.add,
               size: 18,
-              color: AppColors.onSecondaryContainer,
+              color: AppColors.onSecondary,
             ),
             const SizedBox(width: 4),
             Text(
               'Add',
               style: AppTypography.labelLg.copyWith(
-                color: AppColors.onSecondaryContainer,
+                color: AppColors.onSecondary,
               ),
             ),
           ],
@@ -809,7 +817,7 @@ class _MarksConfiguratorRow extends StatelessWidget {
                 final bool selected = (points - m).abs() < 0.01;
                 return InkWell(
                   onTap: () => onPointsChanged(m),
-                  borderRadius: AppRadii.smRadius,
+                  borderRadius: AppRadii.mdRadius,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
@@ -817,21 +825,16 @@ class _MarksConfiguratorRow extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? AppColors.primaryContainer
-                          : AppColors.surface,
-                      borderRadius: AppRadii.smRadius,
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.outlineVariant,
-                      ),
+                          ? AppColors.primary
+                          : AppColors.secondaryButton,
+                      borderRadius: AppRadii.mdRadius,
                     ),
                     child: Text(
                       '${m.round()}',
                       style: AppTypography.labelMd.tabular.copyWith(
                         color: selected
-                            ? AppColors.primary
-                            : AppColors.onSurfaceVariant,
+                            ? AppColors.onPrimary
+                            : AppColors.onSurface,
                       ),
                     ),
                   ),
@@ -973,12 +976,23 @@ class _McqOptionsEditor extends StatelessWidget {
         if (question.options.length < QuizEditorViewModel.maxMcqOptions)
           Align(
             alignment: Alignment.centerLeft,
-            child: TextButton.icon(
+            child: ElevatedButton.icon(
               onPressed: onAddOption,
               icon: const Icon(Icons.add, size: 18),
               label: const Text('Add Option'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.onSecondaryContainer,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.secondaryButton,
+                foregroundColor: AppColors.onSurface,
+                elevation: 0,
+                shadowColor: Colors.transparent,
+                surfaceTintColor: Colors.transparent,
+                side: BorderSide.none,
+                minimumSize: const Size(0, 38),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.md,
+                  vertical: AppSpacing.xs,
+                ),
+                shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
               ),
             ),
           ),
@@ -1022,14 +1036,9 @@ class _TrueFalseEditor extends StatelessWidget {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? AppColors.successContainer
-                          : AppColors.surface,
+                          ? AppColors.successButton
+                          : AppColors.secondaryButton,
                       borderRadius: AppRadii.mdRadius,
-                      border: Border.all(
-                        color: selected
-                            ? AppColors.success
-                            : AppColors.outlineVariant,
-                      ),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -1040,7 +1049,7 @@ class _TrueFalseEditor extends StatelessWidget {
                               : Icons.radio_button_unchecked,
                           size: 18,
                           color: selected
-                              ? AppColors.onSuccessContainer
+                              ? AppColors.onSecondary
                               : AppColors.onSurfaceVariant,
                         ),
                         const SizedBox(width: AppSpacing.sm),
@@ -1048,7 +1057,7 @@ class _TrueFalseEditor extends StatelessWidget {
                           choices[i],
                           style: AppTypography.titleMd.copyWith(
                             color: selected
-                                ? AppColors.onSuccessContainer
+                                ? AppColors.onSecondary
                                 : AppColors.onSurface,
                           ),
                         ),
@@ -1134,12 +1143,23 @@ class _ShortAnswerEditor extends StatelessWidget {
             ),
           );
         }),
-        TextButton.icon(
+        ElevatedButton.icon(
           onPressed: onAddAnswer,
           icon: const Icon(Icons.add, size: 18),
           label: const Text('Add Alternate Answer'),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.onSecondaryContainer,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.secondaryButton,
+            foregroundColor: AppColors.onSurface,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            side: BorderSide.none,
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
           ),
         ),
       ],
@@ -1359,12 +1379,23 @@ class _MatchingPairsEditor extends StatelessWidget {
             ),
           );
         }),
-        TextButton.icon(
+        ElevatedButton.icon(
           onPressed: onAddPair,
           icon: const Icon(Icons.add, size: 18),
           label: const Text('Add Pair'),
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.onSecondaryContainer,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.secondaryButton,
+            foregroundColor: AppColors.onSurface,
+            elevation: 0,
+            shadowColor: Colors.transparent,
+            surfaceTintColor: Colors.transparent,
+            side: BorderSide.none,
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.xs,
+            ),
+            shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
           ),
         ),
       ],
@@ -1482,18 +1513,17 @@ class _OptionLetterButton extends StatelessWidget {
           height: 48,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: isCorrect ? AppColors.successContainer : AppColors.surface,
+            color: isCorrect
+                ? AppColors.successButton
+                : AppColors.secondaryButton,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(
-              color: isCorrect ? AppColors.success : AppColors.outlineVariant,
-            ),
           ),
           child: Text(
             letter,
             style: AppTypography.labelLg.copyWith(
               color: isCorrect
-                  ? AppColors.onSuccessContainer
-                  : AppColors.onSurfaceVariant,
+                  ? AppColors.onSecondary
+                  : AppColors.onSurface,
             ),
           ),
         ),

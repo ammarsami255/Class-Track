@@ -22,9 +22,11 @@ import '../../features/qr_scanner/viewmodels/qr_scanner_viewmodel.dart';
 import '../../features/qr_scanner/views/qr_code_scanner_screen.dart';
 import '../../features/quiz/models/quiz_draft.dart';
 import '../../features/quiz/viewmodels/location_quiz_viewmodel.dart';
+import '../../features/quiz/viewmodels/submission_review_viewmodel.dart';
 import '../../features/quiz/views/location_quiz_screen.dart';
 import '../../features/quiz/views/quiz_editor_screen.dart';
 import '../../features/quiz/views/quiz_result_screen.dart';
+import '../../features/quiz/views/teacher_submission_review_screen.dart';
 import '../../features/student_classes/viewmodels/student_classes_viewmodel.dart';
 import '../../features/student_classes/views/student_classes_home_screen.dart';
 import '../../features/teacher_classes/models/class_summary.dart';
@@ -45,6 +47,7 @@ abstract final class AppRoutes {
   static const String quizEditor = '/quiz-editor';
   static const String locationQuiz = '/location-quiz';
   static const String quizResult = '/quiz-result';
+  static const String submissionReview = '/submission-review';
   static const String teacherClassHistory = '/teacher-class-history';
   static const String studentClassHistory = '/student-class-history';
   static const String errorEdgeCase = '/error-edge-case';
@@ -231,6 +234,19 @@ abstract final class AppRouter {
         return MaterialPageRoute<void>(
           settings: settings,
           builder: (_) => QuizResultScreen(args: rawArgs),
+        );
+
+      case AppRoutes.submissionReview:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! SubmissionReviewArgs) {
+          return MaterialPageRoute<void>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<void>(
+          settings: settings,
+          builder: (_) => TeacherSubmissionReviewScreen(args: rawArgs),
         );
 
       case AppRoutes.teacherClassHistory:

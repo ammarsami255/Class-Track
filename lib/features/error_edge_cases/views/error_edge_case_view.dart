@@ -123,20 +123,15 @@ class ErrorEdgeCaseView extends StatelessWidget {
                             ),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? AppColors.surfaceElevated
-                                  : AppColors.surface,
-                              borderRadius: AppRadii.smRadius,
-                              border: Border.all(
-                                color: selected
-                                    ? AppColors.primary
-                                    : AppColors.outlineVariant,
-                              ),
+                                  ? AppColors.secondary
+                                  : AppColors.surfaceElevated,
+                              borderRadius: AppRadii.mdRadius,
                             ),
                             child: Text(
                               item.tabLabel,
                               style: AppTypography.labelMd.copyWith(
                                 color: selected
-                                    ? AppColors.primary
+                                    ? AppColors.onSecondary
                                     : AppColors.onSurfaceVariant,
                               ),
                             ),

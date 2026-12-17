@@ -290,11 +290,8 @@ class _SquareHeaderButton extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: active ? AppColors.primary : AppColors.surfaceElevated,
+            color: active ? AppColors.primary : AppColors.secondaryButton,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(
-              color: active ? AppColors.primary : AppColors.outline,
-            ),
           ),
           alignment: Alignment.center,
           child: Icon(

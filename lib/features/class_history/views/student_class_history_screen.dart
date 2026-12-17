@@ -379,15 +379,23 @@ class _StudentHistorySessionCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      TextButton(
+                      ElevatedButton(
                         onPressed: isLoadingReview ? null : onReviewAnswers,
-                        style: TextButton.styleFrom(
-                          foregroundColor: AppColors.onSecondaryContainer,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.secondaryButton,
+                          foregroundColor: AppColors.onSurface,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          surfaceTintColor: Colors.transparent,
+                          side: BorderSide.none,
                           padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.xs,
+                            horizontal: AppSpacing.sm,
                             vertical: AppSpacing.xs,
                           ),
-                          minimumSize: const Size(0, 32),
+                          minimumSize: const Size(0, 36),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.mdRadius,
+                          ),
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         child: isLoadingReview
@@ -401,7 +409,7 @@ class _StudentHistorySessionCard extends StatelessWidget {
                             : Text(
                                 'Review Answers',
                                 style: AppTypography.labelMd.copyWith(
-                                  color: AppColors.onSecondaryContainer,
+                                  color: AppColors.onSurface,
                                 ),
                               ),
                       ),

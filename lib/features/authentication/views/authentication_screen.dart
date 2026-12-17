@@ -149,7 +149,6 @@ class _AuthenticationScreenState extends State<AuthenticationScreen> {
                       AppSecondaryButton(
                         label: 'Cancel',
                         expand: false,
-                        backgroundColor: AppColors.surface,
                         onPressed: () => Navigator.of(dialogContext).pop(),
                       ),
                       const SizedBox(width: AppSpacing.sm),
@@ -491,18 +490,17 @@ class _ModeTabButton extends StatelessWidget {
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
-            color: selected ? AppColors.surfaceElevated : Colors.transparent,
-            borderRadius: AppRadii.smRadius,
-            border: Border.all(
-              color: selected ? AppColors.outline : Colors.transparent,
-            ),
+            color: selected ? AppColors.secondaryButton : AppColors.surface,
+            borderRadius: AppRadii.mdRadius,
           ),
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.labelLg.copyWith(
-              color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: selected
+                  ? AppColors.onSurface
+                  : AppColors.onSurfaceVariant,
             ),
           ),
         ),
@@ -526,7 +524,7 @@ class _RoleOptionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Color fg = selected ? AppColors.primary : AppColors.onSurfaceVariant;
+    final Color fg = selected ? AppColors.onSecondary : AppColors.onSurfaceVariant;
 
     return Semantics(
       button: true,
@@ -540,11 +538,8 @@ class _RoleOptionCard extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 46),
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           decoration: BoxDecoration(
-            color: selected ? AppColors.surfaceElevated : AppColors.surface,
+            color: selected ? AppColors.secondary : AppColors.surfaceElevated,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.outlineVariant,
-            ),
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,

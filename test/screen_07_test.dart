@@ -11,6 +11,7 @@ import 'package:classtrack/features/authentication/models/auth_user.dart';
 import 'package:classtrack/features/class_details/views/class_details_screen.dart';
 import 'package:classtrack/features/quiz/models/quiz.dart';
 import 'package:classtrack/features/quiz/models/quiz_question.dart';
+import 'package:classtrack/features/quiz/models/quiz_submission.dart';
 import 'package:classtrack/features/quiz/repositories/mock_quiz_repository.dart';
 import 'package:classtrack/features/teacher_classes/models/class_summary.dart';
 import 'package:flutter/material.dart';
@@ -254,6 +255,154 @@ void main() {
 
       expect(find.text('PRESENT'), findsNWidgets(2));
       expect(find.text('ABSENT'), findsNWidgets(4));
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Teacher taps View Answers on Screen 07 to review essay answer and mark Right or False',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final MockClassTrackStore store = MockClassTrackStore();
+      final MockAttendanceRepository attendanceRepo =
+          MockAttendanceRepository();
+      final MockQuizRepository quizRepo = MockQuizRepository();
+
+      const List<QuizQuestion> questions = <QuizQuestion>[
+        QuizQuestion(
+          questionId: 'q_essay_1',
+          order: 0,
+          prompt: 'Describe Clean Architecture layers in Flutter.',
+          type: QuizQuestionType.essay,
+          sampleAnswer: 'Presentation, Domain, and Data layers.',
+          points: 1.0,
+        ),
+      ];
+      final Quiz savedQuiz = await quizRepo.createQuizWithQuestions(
+        quiz: const Quiz(
+          quizId: 'quiz_essay_ui',
+          sessionId: '',
+          classId: 'class_cs402',
+          teacherId: 'teacher_fac_1042',
+          title: 'Essay Review Quiz',
+          questionCount: 1,
+          totalMarks: 1.0,
+        ),
+        questions: questions,
+      );
+      final AttendanceSession session = await attendanceRepo.startSession(
+        classId: 'class_cs402',
+        teacher: teacher,
+        mode: AttendanceSessionMode.locationRestrictedQuiz,
+        teacherLocation: const GeoPointData(
+          latitude: 30.0285,
+          longitude: 31.4912,
+        ),
+        allowedRadius: 50,
+        duration: const Duration(seconds: 120),
+        quizId: savedQuiz.quizId,
+      );
+      final Quiz boundQuiz = savedQuiz.copyWith(sessionId: session.sessionId);
+      await quizRepo.submitQuizAnswers(
+        quiz: boundQuiz,
+        questions: questions,
+        student: studentTariq,
+        questionAnswers: const <QuizQuestionAnswer>[
+          QuizQuestionAnswer(
+            questionId: 'q_essay_1',
+            type: QuizQuestionType.essay,
+            textAnswer:
+                'Views display state while repositories isolate Firestore.',
+          ),
+        ],
+      );
+      await attendanceRepo.submitAttendanceRecord(
+        session: session,
+        student: studentTariq,
+        studentLocation: const GeoPointData(
+          latitude: 30.02851,
+          longitude: 31.49121,
+        ),
+        quizScore: 0,
+        quizTotal: 1,
+      );
+      await attendanceRepo.closeSession(
+        sessionId: session.sessionId,
+        classId: 'class_cs402',
+      );
+      final AttendanceSession? closedSession = await attendanceRepo.getSession(
+        session.sessionId,
+      );
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: AppProviders.createForTesting(
+            store: store,
+            attendanceRepository: attendanceRepo,
+            quizRepository: quizRepo,
+          ),
+          child: MaterialApp(
+            theme: AppTheme.darkTheme,
+            onGenerateRoute: AppRouter.onGenerateRoute,
+            home: LiveAttendanceDashboardScreen(
+              args: LiveDashboardArgs(
+                classSummary: sampleClass,
+                session: closedSession,
+                teacher: teacher,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Quiz Results'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('0 / 1 (Pending)'), findsOneWidget);
+      expect(find.text('View Answers'), findsOneWidget);
+
+      await tester.drag(find.byType(ListView), const Offset(0, -200));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('View Answers'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Views display state while repositories isolate Firestore.'),
+        findsOneWidget,
+      );
+      expect(find.text('PENDING REVIEW'), findsOneWidget);
+      expect(find.text('Right (+1)'), findsOneWidget);
+      expect(find.text('False (0)'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('False (0)'));
+      await tester.tap(find.text('False (0)'));
+      await tester.pumpAndSettle();
+      expect(find.text('BELOW PASS'), findsOneWidget);
+      expect(find.text('0 / 1 pts'), findsNWidgets(2));
+
+      await tester.tap(find.text('Right (+1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('PASSED'), findsOneWidget);
+      expect(find.text('1 / 1 pts'), findsNWidgets(2));
+      expect(find.text('100%'), findsOneWidget);
+
+      await tester.tap(find.text('Back to Quiz Results'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1 / 1 · 100%'), findsOneWidget);
+      expect(find.text('0 / 1 (Pending)'), findsNothing);
+      expect(find.text('1 / 1'), findsOneWidget);
+
+      await tester.tap(find.text('Attendance'));
+      await tester.pumpAndSettle();
+      expect(find.text('Quiz: 1/1'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

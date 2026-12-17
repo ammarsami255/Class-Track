@@ -49,15 +49,31 @@ class AppErrorBanner extends StatelessWidget {
                 ),
                 if (actionLabel != null && onAction != null) ...<Widget>[
                   const SizedBox(height: AppSpacing.xs),
-                  TextButton(
+                  ElevatedButton(
                     onPressed: onAction,
-                    style: TextButton.styleFrom(
-                      foregroundColor: AppColors.primary,
-                      padding: EdgeInsets.zero,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.destructiveButton,
+                      foregroundColor: AppColors.onSecondary,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      side: BorderSide.none,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: AppSpacing.xs,
+                      ),
                       minimumSize: const Size(0, 32),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.mdRadius,
+                      ),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
-                    child: Text(actionLabel!, style: AppTypography.labelMd),
+                    child: Text(
+                      actionLabel!,
+                      style: AppTypography.labelMd.copyWith(
+                        color: AppColors.onSecondary,
+                      ),
+                    ),
                   ),
                 ],
               ],

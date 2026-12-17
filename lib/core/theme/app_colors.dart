@@ -14,14 +14,22 @@ abstract final class AppColors {
   // Primary (Amber-Gold reserved for primary actions & active selection states)
   static const Color primary = Color(0xFFF59E0B);
   static const Color onPrimary = Color(0xFF060D24);
+  static const Color primaryDisabled = Color(0xFF9A6712);
   static const Color primaryContainer = Color(0xFF2B2111);
   static const Color onPrimaryContainer = Color(0xFFF59E0B);
 
-  // Secondary (Cobalt Blue for secondary interactive controls)
+  // Secondary (Cobalt Blue & solid slate fills for secondary flat buttons)
   static const Color secondary = Color(0xFF2563EB);
   static const Color onSecondary = Color(0xFFFFFFFF);
+  static const Color secondaryButton = Color(0xFF1D316B);
+  static const Color secondaryButtonDisabled = Color(0xFF132049);
   static const Color secondaryContainer = Color(0xFF13265A);
   static const Color onSecondaryContainer = Color(0xFF93C5FD);
+
+  // Solid Flat Button Status Fills
+  static const Color successButton = Color(0xFF047857);
+  static const Color destructiveButton = Color(0xFFDC2626);
+  static const Color destructiveButtonDisabled = Color(0xFF7F1D1D);
 
   // Status Colors
   static const Color success = Color(0xFF10B981);

@@ -480,16 +480,19 @@ class _CopyCodeButton extends StatelessWidget {
     return ElevatedButton(
       onPressed: onPressed,
       style: ElevatedButton.styleFrom(
-        backgroundColor: copied ? AppColors.success : AppColors.secondary,
-        foregroundColor: copied ? AppColors.onSuccess : AppColors.onSecondary,
+        backgroundColor:
+            copied ? AppColors.successButton : AppColors.secondary,
+        foregroundColor: AppColors.onSecondary,
         elevation: 0,
         shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        side: BorderSide.none,
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.md,
           vertical: AppSpacing.sm,
         ),
-        shape: RoundedRectangleBorder(borderRadius: AppRadii.smRadius),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Row(
@@ -498,13 +501,13 @@ class _CopyCodeButton extends StatelessWidget {
           Icon(
             copied ? Icons.check : Icons.content_copy,
             size: 16,
-            color: copied ? AppColors.onSuccess : AppColors.onSecondary,
+            color: AppColors.onSecondary,
           ),
           const SizedBox(width: AppSpacing.xs),
           Text(
             copied ? 'Copied' : 'Copy',
             style: AppTypography.labelMd.copyWith(
-              color: copied ? AppColors.onSuccess : AppColors.onSecondary,
+              color: AppColors.onSecondary,
               fontWeight: FontWeight.w600,
             ),
           ),

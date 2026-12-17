@@ -87,11 +87,8 @@ class _FilterTabButton extends StatelessWidget {
           vertical: AppSpacing.xs,
         ),
         decoration: BoxDecoration(
-          color: selected ? AppColors.surfaceElevated : Colors.transparent,
-          borderRadius: AppRadii.smRadius,
-          border: Border.all(
-            color: selected ? AppColors.outline : Colors.transparent,
-          ),
+          color: selected ? AppColors.secondaryButton : AppColors.surface,
+          borderRadius: AppRadii.mdRadius,
         ),
         alignment: Alignment.center,
         child: FittedBox(
@@ -100,7 +97,9 @@ class _FilterTabButton extends StatelessWidget {
             label,
             maxLines: 1,
             style: AppTypography.labelMd.copyWith(
-              color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: selected
+                  ? AppColors.onSurface
+                  : AppColors.onSurfaceVariant,
             ),
           ),
         ),

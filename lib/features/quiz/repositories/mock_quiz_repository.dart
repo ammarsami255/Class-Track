@@ -176,6 +176,23 @@ class MockQuizRepository implements QuizRepository {
   }
 
   @override
+  Future<QuizSubmission> gradeSubmissionQuestion({
+    required QuizSubmission submission,
+    required List<QuizQuestion> questions,
+    required String questionId,
+    required bool isCorrect,
+  }) async {
+    final QuizSubmission updated = buildManuallyGradedSubmission(
+      submission: submission,
+      questions: questions,
+      questionId: questionId,
+      isCorrect: isCorrect,
+    );
+    seedSubmission(updated);
+    return updated;
+  }
+
+  @override
   Future<List<QuizSubmission>> fetchStudentClassSubmissions({
     required String classId,
     required String studentId,

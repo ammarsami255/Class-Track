@@ -125,7 +125,7 @@ All 8 composite indexes declared in `firestore.indexes.json` were verified deplo
 
 ## 6. Security Rules Behavior & Backend Validation Analysis
 
-### Verified Behavior in Deployed `firestore.rules` (Deploy Job `1797445596345`)
+### Verified Behavior in Deployed `firestore.rules` (Deploy Job `1797506726177`)
 The deployed `firestore.rules` protects all 8 top-level collections plus the `questions` subcollection and enforces:
 - Dynamic quiz creation (`questionCount >= 1 && <= 100`) and dual-format `quiz_submissions` (`questionAnswers` + `earnedMarks`/`totalMarks` OR legacy `answers: [int]`) while keeping legacy 5-question docs intact.
 - **Null-Safe Deterministic `get` Checks (`endsWithOwnUidSuffix`):** `allow get` on `enrollments/{classId}_{uid}`, `attendance_records/{sessionId}_{uid}`, and `quiz_submissions/{sessionId}_{uid}` permits existence pre-checks when `resource == null` only if the doc ID ends with `'_' + request.auth.uid`; `classes`, `attendance_sessions`, and `quizzes` `allow get` rules guard `resource != null`.
@@ -138,6 +138,7 @@ The deployed `firestore.rules` protects all 8 top-level collections plus the `qu
   - Deterministic composite ID `${sessionId}_${studentId}` + create-only rules block duplicate submissions (`FR6`).
   - Rules verify session status is `'active'`, `request.time <= session.expiryTime`, and `status == 'present'` requires `distance <= allowedRadius`.
   - Complete session `attendance_records` and `quiz_submissions` reads/streams are scoped to the owning `teacherId`; students only read their own record/submission.
+  - **Teacher Essay / Submission Review (`quiz_submissions/{submissionId}` `allow update`):** Only the class teacher (`isTeacher() && resource.data.teacherId == request.auth.uid && isClassTeacher(resource.data.classId)`) may update only `['questionAnswers', 'score', 'earnedMarks', 'autoGradedMaxMarks', 'hasPendingManualReview', 'passed']` with validated numeric score/marks bounds; students cannot modify submissions after submitting.
 
 ### Critical Security Limitations & Mitigations (`P8` & `NFR2`)
 

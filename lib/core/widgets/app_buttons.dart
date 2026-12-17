@@ -62,10 +62,12 @@ class AppPrimaryButton extends StatelessWidget {
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: AppColors.onPrimary,
-          disabledBackgroundColor: AppColors.primary.withValues(alpha: 0.6),
+          disabledBackgroundColor: AppColors.primaryDisabled,
           disabledForegroundColor: AppColors.onPrimary,
           elevation: 0,
           shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          side: BorderSide.none,
           minimumSize: Size(expand ? double.infinity : 0, minHeight),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -80,7 +82,7 @@ class AppPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Secondary neutral-elevated button with outline border (Share, Projector, Cancel).
+/// Secondary flat solid slate-blue button (Share, Projector, Cancel, Back).
 class AppSecondaryButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -94,7 +96,7 @@ class AppSecondaryButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
-    this.backgroundColor = AppColors.surfaceElevated,
+    this.backgroundColor = AppColors.secondaryButton,
     this.minHeight = 44,
     this.expand = true,
   });
@@ -103,13 +105,17 @@ class AppSecondaryButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: expand ? double.infinity : null,
-      child: OutlinedButton(
+      child: ElevatedButton(
         onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
+        style: ElevatedButton.styleFrom(
           backgroundColor: backgroundColor,
           foregroundColor: AppColors.onSurface,
-          side: const BorderSide(color: AppColors.outline),
+          disabledBackgroundColor: AppColors.secondaryButtonDisabled,
+          disabledForegroundColor: AppColors.onSurfaceVariant,
+          side: BorderSide.none,
           elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
           minimumSize: Size(expand ? double.infinity : 0, minHeight),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.md,
@@ -143,7 +149,7 @@ class AppSecondaryButton extends StatelessWidget {
   }
 }
 
-/// Destructive button matching the Sign Out control in 02_profile_identity.
+/// Solid flat crimson button matching destructive actions such as Sign Out.
 class AppDestructiveButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -162,13 +168,17 @@ class AppDestructiveButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      child: OutlinedButton(
+      child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
-        style: OutlinedButton.styleFrom(
-          backgroundColor: AppColors.errorContainer,
-          foregroundColor: AppColors.onErrorContainer,
-          side: const BorderSide(color: AppColors.error),
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.destructiveButton,
+          foregroundColor: AppColors.onSecondary,
+          disabledBackgroundColor: AppColors.destructiveButtonDisabled,
+          disabledForegroundColor: AppColors.onSecondary,
+          side: BorderSide.none,
           elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
           minimumSize: const Size(double.infinity, 48),
           padding: const EdgeInsets.symmetric(
             horizontal: AppSpacing.lg,
@@ -183,7 +193,7 @@ class AppDestructiveButton extends StatelessWidget {
                 child: CircularProgressIndicator(
                   strokeWidth: 2,
                   valueColor: AlwaysStoppedAnimation<Color>(
-                    AppColors.onErrorContainer,
+                    AppColors.onSecondary,
                   ),
                 ),
               )
@@ -192,13 +202,13 @@ class AppDestructiveButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
                   if (icon != null) ...<Widget>[
-                    Icon(icon, size: 20, color: AppColors.onErrorContainer),
+                    Icon(icon, size: 20, color: AppColors.onSecondary),
                     const SizedBox(width: AppSpacing.sm),
                   ],
                   Text(
                     label,
                     style: AppTypography.labelLg.copyWith(
-                      color: AppColors.onErrorContainer,
+                      color: AppColors.onSecondary,
                     ),
                   ),
                 ],

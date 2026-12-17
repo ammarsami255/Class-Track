@@ -56,4 +56,11 @@ abstract interface class AttendanceRepository {
     int? quizScore,
     int? quizTotal,
   });
+
+  Future<void> updateStudentQuizScore({
+    required String sessionId,
+    required String studentId,
+    required int quizScore,
+    required int quizTotal,
+  });
 }

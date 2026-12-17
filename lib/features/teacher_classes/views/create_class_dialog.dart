@@ -153,7 +153,6 @@ class _CreateClassDialogState extends State<CreateClassDialog> {
                     AppSecondaryButton(
                       label: 'Cancel',
                       expand: false,
-                      backgroundColor: AppColors.surface,
                       onPressed: () => Navigator.of(context).pop(),
                     ),
                     const SizedBox(width: AppSpacing.sm),

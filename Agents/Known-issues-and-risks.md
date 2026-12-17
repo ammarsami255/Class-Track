@@ -87,8 +87,8 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ### `ISSUE-09` — Automated Test Coverage Percentage Pending (`M4`)
 - **Severity:** Medium *(Pass `P7` complete; Merit `M4` coverage report pending)*
-- **Description:** All `P7` Pass test requirements are now met and passing (`74/74` tests across `test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`, `test/screen_07_test.dart`, `test/screens_08_09_10_test.dart`, `test/screens_11_12_13_test.dart`, and `test/screens_14_15_test.dart`), including sign-in role-vs-account mismatch validation, explicit exact-radius boundary `Mode1PunchInViewModel.isWithinRadius(50.0, 50.0)` tests (`Q12`), Mode 1 (`"Outside allowed area"`), Screens 11–13 edge cases, History ViewModels with fake/mock repositories, and all 4 mobile widths (`360/375/390/430`). Running `flutter test --coverage` for `M4` / `R8` remains.
-- **Evidence:** `test/*.dart` (`74/74` passing).
+- **Description:** All `P7` Pass test requirements are now met and passing (`76/76` tests across `test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`, `test/screen_07_test.dart`, `test/screens_08_09_10_test.dart`, `test/screens_11_12_13_test.dart`, and `test/screens_14_15_test.dart`), including teacher submission answer inspection & essay Right/False grading (`SubmissionReviewViewModel` + `screen_07_test.dart`), sign-in role-vs-account mismatch validation, explicit exact-radius boundary `Mode1PunchInViewModel.isWithinRadius(50.0, 50.0)` tests (`Q12`), Mode 1 (`"Outside allowed area"`), Screens 11–13 edge cases, History ViewModels with fake/mock repositories, and all 4 mobile widths (`360/375/390/430`). Running `flutter test --coverage` for `M4` / `R8` remains.
+- **Evidence:** `test/*.dart` (`76/76` passing).
 - **Current Status:** Mitigated (`P7` complete; `--coverage` percentage generation pending).
 
 ---

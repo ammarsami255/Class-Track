@@ -111,6 +111,132 @@ QuizSubmission buildEvaluatedSubmission({
   );
 }
 
+/// Re-evaluates a [QuizSubmission] after an instructor marks a specific
+/// question as right (`isCorrect == true`) or false (`isCorrect == false`).
+QuizSubmission buildManuallyGradedSubmission({
+  required QuizSubmission submission,
+  required List<QuizQuestion> questions,
+  required String questionId,
+  required bool isCorrect,
+}) {
+  final Map<String, QuizQuestion> questionsById = <String, QuizQuestion>{
+    for (final QuizQuestion q in questions) q.questionId: q,
+  };
+
+  final List<QuizQuestionAnswer> sourceAnswers;
+  if (questions.isNotEmpty) {
+    sourceAnswers = List<QuizQuestionAnswer>.generate(questions.length, (int i) {
+      final QuizQuestion q = questions[i];
+      final QuizQuestionAnswer? existing = submission.answerForQuestion(
+        q.questionId,
+        fallbackIndex: i,
+      );
+      if (existing != null) {
+        if (existing.isCorrect == null && !existing.requiresManualReview) {
+          return existing.evaluateAgainst(q);
+        }
+        return existing.maxMarks > 0
+            ? existing
+            : existing.copyWith(maxMarks: q.points);
+      }
+      return QuizQuestionAnswer(
+        questionId: q.questionId,
+        type: q.type,
+        requiresManualReview: q.type == QuizQuestionType.essay,
+        maxMarks: q.points,
+      );
+    });
+  } else {
+    sourceAnswers = List<QuizQuestionAnswer>.from(submission.questionAnswers);
+  }
+
+  final List<QuizQuestionAnswer> updatedAnswers = <QuizQuestionAnswer>[];
+  bool matched = false;
+  for (final QuizQuestionAnswer answer in sourceAnswers) {
+    final QuizQuestion? matchingQuestion = questionsById[answer.questionId];
+    final double maxMarks = answer.maxMarks > 0
+        ? answer.maxMarks
+        : (matchingQuestion?.points ?? 1.0);
+    if (answer.questionId == questionId) {
+      matched = true;
+      updatedAnswers.add(
+        answer.copyWith(
+          isCorrect: isCorrect,
+          requiresManualReview: false,
+          earnedMarks: isCorrect ? maxMarks : 0.0,
+          maxMarks: maxMarks,
+        ),
+      );
+    } else {
+      updatedAnswers.add(answer);
+    }
+  }
+
+  if (!matched) {
+    throw ArgumentError('Question $questionId not found in submission.');
+  }
+
+  int updatedScore = 0;
+  double updatedEarnedMarks = 0.0;
+  double computedTotalMarks = 0.0;
+  double updatedAutoGradedMaxMarks = 0.0;
+  bool updatedPendingManualReview = false;
+
+  for (final QuizQuestionAnswer qa in updatedAnswers) {
+    final double itemMax = qa.maxMarks > 0 ? qa.maxMarks : 1.0;
+    computedTotalMarks += itemMax;
+    if (qa.requiresManualReview) {
+      updatedPendingManualReview = true;
+    } else {
+      updatedAutoGradedMaxMarks += itemMax;
+      updatedEarnedMarks += qa.earnedMarks;
+      if (qa.isCorrect == true) {
+        updatedScore++;
+      }
+    }
+  }
+
+  final double resolvedTotalMarks = submission.totalMarks > 0
+      ? submission.totalMarks
+      : computedTotalMarks;
+  final double clampedEarnedMarks = updatedEarnedMarks
+      .clamp(0.0, resolvedTotalMarks)
+      .toDouble();
+  final double clampedAutoGradedMax = updatedAutoGradedMaxMarks
+      .clamp(0.0, resolvedTotalMarks)
+      .toDouble();
+  final int resolvedTotalQuestions = submission.totalQuestions > 0
+      ? submission.totalQuestions
+      : updatedAnswers.length;
+  final int clampedScore = updatedScore.clamp(0, resolvedTotalQuestions);
+  final bool updatedPassed = resolvedTotalMarks <= 0
+      ? true
+      : ((clampedEarnedMarks / resolvedTotalMarks) * 100.0) >=
+            submission.passingScorePercent;
+
+  return QuizSubmission(
+    submissionId: submission.submissionId,
+    quizId: submission.quizId,
+    sessionId: submission.sessionId,
+    classId: submission.classId,
+    teacherId: submission.teacherId,
+    studentId: submission.studentId,
+    studentName: submission.studentName,
+    studentAcademicId: submission.studentAcademicId,
+    answers: submission.answers,
+    questionAnswers: updatedAnswers,
+    score: clampedScore,
+    totalQuestions: resolvedTotalQuestions,
+    earnedMarks: clampedEarnedMarks,
+    totalMarks: resolvedTotalMarks,
+    autoGradedMaxMarks: clampedAutoGradedMax,
+    hasPendingManualReview: updatedPendingManualReview,
+    passingScorePercent: submission.passingScorePercent,
+    passed: updatedPassed,
+    submittedAt: submission.submittedAt,
+  );
+}
+
 /// Cloud Firestore implementation of [QuizRepository].
 class FirestoreQuizRepository implements QuizRepository {
   final FirebaseFirestore _firestore;
@@ -327,6 +453,34 @@ class FirestoreQuizRepository implements QuizRepository {
               QuizSubmission.fromMap(doc.data(), documentId: doc.id),
         )
         .toList(growable: false);
+  }
+
+  @override
+  Future<QuizSubmission> gradeSubmissionQuestion({
+    required QuizSubmission submission,
+    required List<QuizQuestion> questions,
+    required String questionId,
+    required bool isCorrect,
+  }) async {
+    final QuizSubmission updated = buildManuallyGradedSubmission(
+      submission: submission,
+      questions: questions,
+      questionId: questionId,
+      isCorrect: isCorrect,
+    );
+
+    await _submissions.doc(updated.submissionId).update(<String, dynamic>{
+      'questionAnswers': updated.questionAnswers
+          .map((QuizQuestionAnswer qa) => qa.toMap())
+          .toList(growable: false),
+      'score': updated.score,
+      'earnedMarks': updated.earnedMarks,
+      'autoGradedMaxMarks': updated.autoGradedMaxMarks,
+      'hasPendingManualReview': updated.hasPendingManualReview,
+      'passed': updated.passed,
+    });
+
+    return updated;
   }
 
   @override

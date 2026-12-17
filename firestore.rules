@@ -364,7 +364,30 @@ service cloud.firestore {
         && get(sessionPath(request.resource.data.sessionId)).data.status == 'active'
         && request.time <= get(sessionPath(request.resource.data.sessionId)).data.expiryTime;
 
-      allow update, delete: if false;
+      allow update: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && isClassTeacher(resource.data.classId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'questionAnswers',
+          'score',
+          'earnedMarks',
+          'autoGradedMaxMarks',
+          'hasPendingManualReview',
+          'passed'
+        ])
+        && request.resource.data.score is int
+        && request.resource.data.score >= 0
+        && request.resource.data.score <= resource.data.totalQuestions
+        && request.resource.data.earnedMarks is number
+        && request.resource.data.earnedMarks >= 0
+        && (
+          !('totalMarks' in resource.data)
+          || request.resource.data.earnedMarks <= resource.data.totalMarks
+        )
+        && request.resource.data.hasPendingManualReview is bool
+        && request.resource.data.passed is bool;
+
+      allow delete: if false;
     }
   }
 }

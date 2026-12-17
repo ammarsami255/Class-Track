@@ -235,17 +235,17 @@ class _QuizSettingsSheetState extends State<QuizSettingsSheet> {
                   return ChoiceChip(
                     label: Text(label),
                     selected: selected,
-                    selectedColor: AppColors.primaryContainer,
-                    backgroundColor: AppColors.surface,
+                    showCheckmark: false,
+                    selectedColor: AppColors.secondary,
+                    backgroundColor: AppColors.secondaryButton,
                     labelStyle: AppTypography.labelMd.tabular.copyWith(
                       color: selected
-                          ? AppColors.primary
-                          : AppColors.onSurfaceVariant,
+                          ? AppColors.onSecondary
+                          : AppColors.onSurface,
                     ),
-                    side: BorderSide(
-                      color: selected
-                          ? AppColors.primary
-                          : AppColors.outlineVariant,
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadii.mdRadius,
                     ),
                     onSelected: (_) {
                       setState(() {
@@ -301,17 +301,17 @@ class _QuizSettingsSheetState extends State<QuizSettingsSheet> {
                   return ChoiceChip(
                     label: Text('${pct.round()}%'),
                     selected: selected,
-                    selectedColor: AppColors.primaryContainer,
-                    backgroundColor: AppColors.surface,
+                    showCheckmark: false,
+                    selectedColor: AppColors.secondary,
+                    backgroundColor: AppColors.secondaryButton,
                     labelStyle: AppTypography.labelMd.tabular.copyWith(
                       color: selected
-                          ? AppColors.primary
-                          : AppColors.onSurfaceVariant,
+                          ? AppColors.onSecondary
+                          : AppColors.onSurface,
                     ),
-                    side: BorderSide(
-                      color: selected
-                          ? AppColors.primary
-                          : AppColors.outlineVariant,
+                    side: BorderSide.none,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: AppRadii.mdRadius,
                     ),
                     onSelected: (_) {
                       setState(() {

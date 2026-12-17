@@ -47,6 +47,44 @@ abstract final class AppTheme {
         thickness: 1,
         space: 1,
       ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          backgroundColor: AppColors.secondaryButton,
+          foregroundColor: AppColors.onSurface,
+          disabledBackgroundColor: AppColors.secondaryButtonDisabled,
+          disabledForegroundColor: AppColors.onSurfaceVariant,
+          side: BorderSide.none,
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          backgroundColor: AppColors.primary,
+          foregroundColor: AppColors.onPrimary,
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          backgroundColor: AppColors.secondaryButton,
+          foregroundColor: AppColors.onSurface,
+          side: BorderSide.none,
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: AppColors.onSurface,
+          shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+        ),
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.onBackground,

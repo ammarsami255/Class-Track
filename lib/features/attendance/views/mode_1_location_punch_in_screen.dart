@@ -501,28 +501,24 @@ class _PunchInFooterButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (Color bg, Color fg, Color border) = switch (uiState) {
+    final (Color bg, Color fg) = switch (uiState) {
       PunchInUiState.accepted => (
-        AppColors.successContainer,
-        AppColors.onSuccessContainer,
-        AppColors.success,
+        AppColors.successButton,
+        AppColors.onSecondary,
       ),
       PunchInUiState.rejected => (
-        AppColors.errorContainer,
-        AppColors.onErrorContainer,
-        AppColors.error,
+        AppColors.destructiveButton,
+        AppColors.onSecondary,
       ),
       PunchInUiState.expired => (
-        AppColors.surfaceElevated,
+        AppColors.secondaryButtonDisabled,
         AppColors.onSurfaceVariant,
-        AppColors.outline,
       ),
       PunchInUiState.alreadyRecorded => (
-        AppColors.surfaceElevated,
+        AppColors.secondaryButton,
         AppColors.onSurface,
-        AppColors.outline,
       ),
-      _ => (AppColors.primary, AppColors.onPrimary, AppColors.primary),
+      _ => (AppColors.primary, AppColors.onPrimary),
     };
 
     return SafeArea(
@@ -534,46 +530,45 @@ class _PunchInFooterButton extends StatelessWidget {
           AppSpacing.pageX,
           AppSpacing.md,
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onPressed,
-            borderRadius: AppRadii.mdRadius,
-            child: AnimatedContainer(
-              duration: AppDurations.stateChange,
-              curve: AppCurves.stateChange,
-              width: double.infinity,
-              height: 54,
+        child: SizedBox(
+          width: double.infinity,
+          height: 54,
+          child: ElevatedButton(
+            onPressed: onPressed,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: bg,
+              foregroundColor: fg,
+              disabledBackgroundColor: bg,
+              disabledForegroundColor: fg,
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              side: BorderSide.none,
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.lg,
                 vertical: AppSpacing.sm,
               ),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: AppRadii.mdRadius,
-                border: Border.all(color: border),
-              ),
-              alignment: Alignment.center,
-              child: uiState == PunchInUiState.submitting
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          AppColors.onPrimary,
-                        ),
-                      ),
-                    )
-                  : Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      style: AppTypography.labelLg.copyWith(
-                        color: fg,
-                        letterSpacing: 0.6,
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
+            ),
+            child: uiState == PunchInUiState.submitting
+                ? const SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2.2,
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        AppColors.onPrimary,
                       ),
                     ),
-            ),
+                  )
+                : Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.labelLg.copyWith(
+                      color: fg,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
           ),
         ),
       ),

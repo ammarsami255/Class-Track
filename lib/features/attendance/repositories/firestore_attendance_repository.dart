@@ -245,4 +245,21 @@ class FirestoreAttendanceRepository implements AttendanceRepository {
       quizTotal: quizTotal,
     );
   }
+
+  @override
+  Future<void> updateStudentQuizScore({
+    required String sessionId,
+    required String studentId,
+    required int quizScore,
+    required int quizTotal,
+  }) async {
+    final String recordId = '${sessionId}_$studentId';
+    final DocumentReference<Map<String, dynamic>> docRef = _records.doc(recordId);
+    final DocumentSnapshot<Map<String, dynamic>> snapshot = await docRef.get();
+    if (!snapshot.exists) return;
+    await docRef.update(<String, dynamic>{
+      'quizScore': quizScore,
+      'quizTotal': quizTotal,
+    });
+  }
 }

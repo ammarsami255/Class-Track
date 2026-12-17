@@ -810,13 +810,9 @@ class _ChoiceOptionTile extends StatelessWidget {
           ),
           decoration: BoxDecoration(
             color: selected
-                ? AppColors.primaryContainer.withValues(alpha: 0.25)
+                ? AppColors.secondaryButton
                 : AppColors.surfaceElevated,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.outline,
-              width: selected ? 1.5 : 1,
-            ),
           ),
           child: Row(
             children: <Widget>[
@@ -828,9 +824,6 @@ class _ChoiceOptionTile extends StatelessWidget {
                   borderRadius: multiSelect
                       ? AppRadii.smRadius
                       : BorderRadius.circular(14),
-                  border: Border.all(
-                    color: selected ? AppColors.primary : AppColors.outline,
-                  ),
                 ),
                 alignment: Alignment.center,
                 child: multiSelect && selected

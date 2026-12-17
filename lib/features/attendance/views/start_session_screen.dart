@@ -391,11 +391,10 @@ class _AttendanceModeRadioCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(AppSpacing.md),
           decoration: BoxDecoration(
-            color: selected ? AppColors.surfaceElevated : AppColors.surface,
+            color: selected
+                ? AppColors.secondaryButton
+                : AppColors.surface,
             borderRadius: AppRadii.lgRadius,
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.outlineVariant,
-            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -472,21 +471,27 @@ class _QuizLinkRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
-          TextButton(
+          ElevatedButton(
             onPressed: onEditTap,
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.onSecondaryContainer,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.secondaryButton,
+              foregroundColor: AppColors.onSurface,
+              elevation: 0,
+              shadowColor: Colors.transparent,
+              surfaceTintColor: Colors.transparent,
+              side: BorderSide.none,
               minimumSize: const Size(0, 44),
               padding: const EdgeInsets.symmetric(
                 horizontal: AppSpacing.sm,
                 vertical: AppSpacing.xs,
               ),
+              shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
             ),
             child: Text(
               'Edit Quiz',
               style: AppTypography.labelLg.copyWith(
-                color: AppColors.onSecondaryContainer,
+                color: AppColors.onSurface,
               ),
             ),
           ),
@@ -523,16 +528,13 @@ class _RadiusOptionButton extends StatelessWidget {
           constraints: const BoxConstraints(minHeight: 44),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColors.surfaceElevated : AppColors.surface,
+            color: selected ? AppColors.primary : AppColors.secondaryButton,
             borderRadius: AppRadii.mdRadius,
-            border: Border.all(
-              color: selected ? AppColors.primary : AppColors.outlineVariant,
-            ),
           ),
           child: Text(
             label,
             style: AppTypography.labelLg.tabular.copyWith(
-              color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: selected ? AppColors.onPrimary : AppColors.onSurface,
             ),
           ),
         ),
@@ -608,21 +610,27 @@ class _InlineRecoveryAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return TextButton(
+    return ElevatedButton(
       onPressed: onTap,
-      style: TextButton.styleFrom(
-        foregroundColor: AppColors.onSecondaryContainer,
+      style: ElevatedButton.styleFrom(
+        backgroundColor: AppColors.secondaryButton,
+        foregroundColor: AppColors.onSurface,
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        side: BorderSide.none,
         minimumSize: const Size(0, 32),
         padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xs,
-          vertical: 2,
+          horizontal: AppSpacing.sm,
+          vertical: AppSpacing.xs,
         ),
+        shape: RoundedRectangleBorder(borderRadius: AppRadii.mdRadius),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       ),
       child: Text(
         label,
         style: AppTypography.labelMd.copyWith(
-          color: AppColors.onSecondaryContainer,
+          color: AppColors.onSurface,
         ),
       ),
     );

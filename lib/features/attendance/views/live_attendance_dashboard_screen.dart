@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../app/router/app_router.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
@@ -10,6 +11,8 @@ import '../../../core/widgets/state_feedback_views.dart';
 import '../../class_details/models/enrolled_student.dart';
 import '../../quiz/models/quiz.dart';
 import '../../quiz/models/quiz_submission.dart';
+import '../../quiz/viewmodels/submission_review_viewmodel.dart';
+import '../../teacher_classes/models/class_summary.dart';
 import '../models/attendance_record.dart';
 import '../viewmodels/live_dashboard_viewmodel.dart';
 
@@ -133,7 +136,10 @@ class _LiveAttendanceDashboardScreenState
             formatTime: _formatClock,
           )
         else
-          _QuizResultsPanel(viewModel: viewModel),
+          _QuizResultsPanel(
+            viewModel: viewModel,
+            classSummary: widget.args.classSummary,
+          ),
       ],
     );
   }
@@ -275,34 +281,44 @@ class _LiveSessionHeader extends StatelessWidget {
                     if (isSessionActive &&
                         onCloseSessionPressed != null) ...<Widget>[
                       const SizedBox(height: AppSpacing.xs),
-                      InkWell(
-                        onTap: isClosing ? null : onCloseSessionPressed,
-                        borderRadius: AppRadii.smRadius,
-                        child: Container(
+                      ElevatedButton(
+                        onPressed: isClosing ? null : onCloseSessionPressed,
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.destructiveButton,
+                          foregroundColor: AppColors.onSecondary,
+                          disabledBackgroundColor:
+                              AppColors.destructiveButtonDisabled,
+                          elevation: 0,
+                          shadowColor: Colors.transparent,
+                          surfaceTintColor: Colors.transparent,
+                          side: BorderSide.none,
+                          minimumSize: const Size(0, 32),
                           padding: const EdgeInsets.symmetric(
                             horizontal: AppSpacing.sm,
-                            vertical: 4,
+                            vertical: AppSpacing.xs,
                           ),
-                          decoration: BoxDecoration(
-                            color: AppColors.surface,
-                            borderRadius: AppRadii.smRadius,
-                            border: Border.all(color: AppColors.outline),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: AppRadii.mdRadius,
                           ),
-                          child: isClosing
-                              ? const SizedBox(
-                                  width: 14,
-                                  height: 14,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : Text(
-                                  'End Session',
-                                  style: AppTypography.labelMd.copyWith(
-                                    color: AppColors.onErrorContainer,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: isClosing
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  valueColor: AlwaysStoppedAnimation<Color>(
+                                    AppColors.onSecondary,
                                   ),
                                 ),
-                        ),
+                              )
+                            : Text(
+                                'End Session',
+                                style: AppTypography.labelMd.copyWith(
+                                  color: AppColors.onSecondary,
+                                ),
+                              ),
                       ),
                     ],
                   ],
@@ -475,16 +491,17 @@ class _SegmentButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selected ? AppColors.surfaceElevated : Colors.transparent,
-            borderRadius: AppRadii.smRadius,
-            border: selected ? Border.all(color: AppColors.outline) : null,
+            color: selected ? AppColors.secondaryButton : AppColors.surface,
+            borderRadius: AppRadii.mdRadius,
           ),
           child: Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTypography.labelLg.copyWith(
-              color: selected ? AppColors.primary : AppColors.onSurfaceVariant,
+              color: selected
+                  ? AppColors.onSurface
+                  : AppColors.onSurfaceVariant,
             ),
           ),
         ),
@@ -671,8 +688,12 @@ class _AttendanceListPanel extends StatelessWidget {
 
 class _QuizResultsPanel extends StatelessWidget {
   final LiveDashboardViewModel viewModel;
+  final ClassSummary classSummary;
 
-  const _QuizResultsPanel({required this.viewModel});
+  const _QuizResultsPanel({
+    required this.viewModel,
+    required this.classSummary,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -800,7 +821,7 @@ class _QuizResultsPanel extends StatelessWidget {
               ),
             ),
             child: Text(
-              '${viewModel.pendingManualReviewCount} submission(s) include essay questions pending instructor review.',
+              '${viewModel.pendingManualReviewCount} submission(s) include essay questions pending instructor review. Tap View Answers below to grade.',
               style: AppTypography.bodySm.copyWith(color: AppColors.primary),
             ),
           ),
@@ -923,22 +944,87 @@ class _QuizResultsPanel extends StatelessWidget {
                         horizontal: AppSpacing.md,
                         vertical: AppSpacing.sm,
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: <Widget>[
-                          Expanded(
-                            child: Text(
-                              '${sub.studentName} · ${sub.studentAcademicId}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppTypography.bodyMd,
-                            ),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  '${sub.studentName} · ${sub.studentAcademicId}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.bodyMd,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              Text(
+                                scoreLabel,
+                                style: AppTypography.labelLg.tabular.copyWith(
+                                  color: scoreColor,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(
-                            scoreLabel,
-                            style: AppTypography.labelLg.tabular.copyWith(
-                              color: scoreColor,
-                            ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  sub.hasPendingManualReview
+                                      ? 'Essay answer pending review'
+                                      : '${sub.score}/${sub.totalQuestions} questions correct',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTypography.bodySm.copyWith(
+                                    color: sub.hasPendingManualReview
+                                        ? AppColors.primary
+                                        : AppColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: AppSpacing.sm),
+                              ElevatedButton.icon(
+                                onPressed: () {
+                                  Navigator.of(context).pushNamed(
+                                    AppRoutes.submissionReview,
+                                    arguments: SubmissionReviewArgs(
+                                      classSummary:
+                                          viewModel.classSummary ?? classSummary,
+                                      submission: sub,
+                                      quiz: viewModel.quiz,
+                                      teacher: viewModel.teacher,
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(
+                                  Icons.rate_review_outlined,
+                                  size: 16,
+                                ),
+                                label: const Text('View Answers'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: sub.hasPendingManualReview
+                                      ? AppColors.primary
+                                      : AppColors.secondaryButton,
+                                  foregroundColor: sub.hasPendingManualReview
+                                      ? AppColors.onPrimary
+                                      : AppColors.onSurface,
+                                  elevation: 0,
+                                  shadowColor: Colors.transparent,
+                                  surfaceTintColor: Colors.transparent,
+                                  side: BorderSide.none,
+                                  minimumSize: const Size(0, 40),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.md,
+                                    vertical: AppSpacing.xs,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: AppRadii.mdRadius,
+                                  ),
+                                  textStyle: AppTypography.labelMd,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
                       ),

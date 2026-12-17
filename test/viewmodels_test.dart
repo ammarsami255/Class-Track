@@ -33,6 +33,7 @@ import 'package:classtrack/features/quiz/repositories/mock_quiz_repository.dart'
 import 'package:classtrack/features/quiz/repositories/quiz_repository.dart';
 import 'package:classtrack/features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import 'package:classtrack/features/quiz/viewmodels/quiz_editor_viewmodel.dart';
+import 'package:classtrack/features/quiz/viewmodels/submission_review_viewmodel.dart';
 import 'package:classtrack/features/student_classes/models/student_enrolled_class_item.dart';
 import 'package:classtrack/features/student_classes/viewmodels/student_classes_viewmodel.dart';
 import 'package:classtrack/features/teacher_classes/models/class_summary.dart';
@@ -2297,6 +2298,146 @@ void main() {
         gpsVm.dispose();
       },
     );
+
+    test(
+      'SubmissionReviewViewModel grades essay answers Right or False and syncs attendance quizScore',
+      () async {
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository();
+        const AuthUser teacher = AuthUser(
+          uid: 'teacher_fac_1042',
+          fullName: 'Dr. Karim El-Sayed',
+          role: UserRole.teacher,
+          academicId: 'FAC-1042',
+          email: 'karim.elsayed@nctu.edu.eg',
+        );
+        const AuthUser student = AuthUser(
+          uid: 'student_20231408',
+          fullName: 'Tariq Mansour',
+          role: UserRole.student,
+          academicId: '20231408',
+          email: 'tariq.mansour@nctu.edu.eg',
+        );
+        const ClassSummary cs402 = ClassSummary(
+          id: 'class_cs402',
+          courseCode: 'CS402',
+          courseName: 'Mobile Programming II',
+          section: 'Section A',
+          joinCode: 'CT-8492',
+          enrolledCount: 1,
+          hasActiveSession: false,
+          teacherId: 'teacher_fac_1042',
+          teacherName: 'Dr. Karim El-Sayed',
+          teacherAcademicId: 'FAC-1042',
+        );
+
+        final List<QuizQuestion> questions = const <QuizQuestion>[
+          QuizQuestion(
+            questionId: 'q_essay_1',
+            order: 0,
+            prompt: 'Explain why MVVM separates UI from repositories.',
+            type: QuizQuestionType.essay,
+            sampleAnswer: 'Testable state management and clear layering.',
+            points: 2.0,
+          ),
+        ];
+        final Quiz savedQuiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_essay',
+            sessionId: '',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'Architecture Essay',
+            questionCount: 1,
+            totalMarks: 2.0,
+          ),
+          questions: questions,
+        );
+        final AttendanceSession session = await attendanceRepo.startSession(
+          classId: 'class_cs402',
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 50,
+          duration: const Duration(minutes: 2),
+          quizId: savedQuiz.quizId,
+        );
+        final Quiz boundQuiz = savedQuiz.copyWith(sessionId: session.sessionId);
+        final QuizSubmission initial = await quizRepo.submitQuizAnswers(
+          quiz: boundQuiz,
+          questions: questions,
+          student: student,
+          questionAnswers: const <QuizQuestionAnswer>[
+            QuizQuestionAnswer(
+              questionId: 'q_essay_1',
+              type: QuizQuestionType.essay,
+              textAnswer: 'ViewModels own UI state; repositories abstract data.',
+            ),
+          ],
+        );
+        await attendanceRepo.submitAttendanceRecord(
+          session: session,
+          student: student,
+          studentLocation: const GeoPointData(
+            latitude: 30.02851,
+            longitude: 31.49121,
+          ),
+          quizScore: initial.score,
+          quizTotal: initial.totalQuestions,
+        );
+
+        expect(initial.hasPendingManualReview, isTrue);
+        expect(initial.score, 0);
+        expect(initial.earnedMarks, 0.0);
+
+        final SubmissionReviewViewModel reviewVm = SubmissionReviewViewModel(
+          quizRepo,
+          attendanceRepo,
+        );
+        await reviewVm.initialize(
+          SubmissionReviewArgs(
+            classSummary: cs402,
+            submission: initial,
+            quiz: boundQuiz,
+            teacher: teacher,
+          ),
+        );
+        expect(reviewVm.questions.length, 1);
+
+        // Mark Essay Right -> full marks, not pending, Attendance quizScore = 1
+        await reviewVm.gradeQuestion(questionId: 'q_essay_1', isCorrect: true);
+        expect(reviewVm.errorMessage, isNull);
+        expect(reviewVm.submission?.hasPendingManualReview, isFalse);
+        expect(reviewVm.submission?.score, 1);
+        expect(reviewVm.submission?.earnedMarks, 2.0);
+        expect(reviewVm.submission?.passed, isTrue);
+        final AttendanceRecord? syncedRight =
+            await attendanceRepo.getStudentSessionRecord(
+              sessionId: session.sessionId,
+              studentId: student.uid,
+            );
+        expect(syncedRight?.quizScore, 1);
+
+        // Re-grade Essay False -> 0 marks, not pending, failed, Attendance quizScore = 0
+        await reviewVm.gradeQuestion(questionId: 'q_essay_1', isCorrect: false);
+        expect(reviewVm.submission?.hasPendingManualReview, isFalse);
+        expect(reviewVm.submission?.score, 0);
+        expect(reviewVm.submission?.earnedMarks, 0.0);
+        expect(reviewVm.submission?.passed, isFalse);
+        final AttendanceRecord? syncedFalse =
+            await attendanceRepo.getStudentSessionRecord(
+              sessionId: session.sessionId,
+              studentId: student.uid,
+            );
+        expect(syncedFalse?.quizScore, 0);
+
+        reviewVm.dispose();
+      },
+    );
   });
 }
 
@@ -2323,6 +2464,14 @@ class _FailingAttendanceRepository implements AttendanceRepository {
     required String sessionId,
     required String studentId,
   }) async => null;
+
+  @override
+  Future<void> updateStudentQuizScore({
+    required String sessionId,
+    required String studentId,
+    required int quizScore,
+    required int quizTotal,
+  }) async {}
 
   @override
   Future<AttendanceSession> startSession({
@@ -2401,6 +2550,16 @@ class _FailingQuizRepository implements QuizRepository {
     required String sessionId,
     required String studentId,
   }) async => null;
+
+  @override
+  Future<QuizSubmission> gradeSubmissionQuestion({
+    required QuizSubmission submission,
+    required List<QuizQuestion> questions,
+    required String questionId,
+    required bool isCorrect,
+  }) {
+    throw Exception('firestore error');
+  }
 
   @override
   Future<QuizSubmission> submitQuizAnswers({

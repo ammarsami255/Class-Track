@@ -258,4 +258,39 @@ class MockAttendanceRepository implements AttendanceRepository {
     _updates.add(null);
     return record;
   }
+
+  @override
+  Future<void> updateStudentQuizScore({
+    required String sessionId,
+    required String studentId,
+    required int quizScore,
+    required int quizTotal,
+  }) async {
+    final String recordId = '${sessionId}_$studentId';
+    final List<AttendanceRecord> current = List<AttendanceRecord>.from(
+      _recordsBySession[sessionId] ?? const <AttendanceRecord>[],
+    );
+    final int idx = current.indexWhere(
+      (AttendanceRecord r) => r.recordId == recordId,
+    );
+    if (idx < 0) return;
+    final AttendanceRecord existing = current[idx];
+    current[idx] = AttendanceRecord(
+      recordId: existing.recordId,
+      sessionId: existing.sessionId,
+      classId: existing.classId,
+      teacherId: existing.teacherId,
+      studentId: existing.studentId,
+      studentName: existing.studentName,
+      studentAcademicId: existing.studentAcademicId,
+      timestamp: existing.timestamp,
+      studentLocation: existing.studentLocation,
+      distance: existing.distance,
+      status: existing.status,
+      quizScore: quizScore,
+      quizTotal: quizTotal,
+    );
+    _recordsBySession[sessionId] = current;
+    _updates.add(null);
+  }
 }

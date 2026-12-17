@@ -326,9 +326,9 @@ class _QuestionReviewCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool pendingReview =
-        answer?.requiresManualReview == true ||
-        question.type == QuizQuestionType.essay;
+    final bool pendingReview = answer != null
+        ? answer!.requiresManualReview
+        : question.type == QuizQuestionType.essay;
     final bool isCorrect = answer?.isCorrect == true;
 
     final IconData statusIcon = pendingReview

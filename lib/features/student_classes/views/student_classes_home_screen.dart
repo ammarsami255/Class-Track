@@ -258,6 +258,9 @@ class _StudentClassesHeader extends StatelessWidget {
                   backgroundColor: AppColors.secondary,
                   foregroundColor: AppColors.onSecondary,
                   elevation: 0,
+                  shadowColor: Colors.transparent,
+                  surfaceTintColor: Colors.transparent,
+                  side: BorderSide.none,
                   minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(
                     horizontal: AppSpacing.md,
@@ -563,7 +566,6 @@ class _JoinClassBottomSheetState extends State<_JoinClassBottomSheet> {
                               Expanded(
                                 child: AppSecondaryButton(
                                   label: 'Back',
-                                  backgroundColor: AppColors.surface,
                                   onPressed: viewModel.isJoining
                                       ? null
                                       : () {
@@ -618,9 +620,8 @@ class _JoinOptionCard extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.all(AppSpacing.md),
         decoration: BoxDecoration(
-          color: AppColors.surface,
+          color: AppColors.secondaryButton,
           borderRadius: AppRadii.mdRadius,
-          border: Border.all(color: AppColors.outline),
         ),
         child: Row(
           children: <Widget>[
