@@ -99,7 +99,10 @@ class QuizResultScreen extends StatelessWidget {
                                       runSpacing: AppSpacing.xs,
                                       children: <Widget>[
                                         if (pendingReview)
-                                          _AmberStatusBadge(label: statusLabel)
+                                          AppStatusBadge(
+                                            label: statusLabel,
+                                            tone: AppStatusTone.primary,
+                                          )
                                         else
                                           AppStatusBadge(
                                             label: statusLabel,
@@ -290,7 +293,10 @@ class _ResultHeader extends StatelessWidget {
                 child: Text('Quiz Result', style: AppTypography.headlineLg),
               ),
               if (isPreviewMode)
-                const _AmberStatusBadge(label: 'PREVIEW'),
+                const AppStatusBadge(
+                  label: 'PREVIEW',
+                  tone: AppStatusTone.primary,
+                ),
             ],
           ),
           const SizedBox(height: 4),
@@ -448,34 +454,6 @@ class _QuestionReviewCard extends StatelessWidget {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _AmberStatusBadge extends StatelessWidget {
-  final String label;
-
-  const _AmberStatusBadge({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.sm,
-        vertical: 4,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.primaryContainer.withValues(alpha: 0.35),
-        borderRadius: AppRadii.smRadius,
-        border: Border.all(color: AppColors.primary.withValues(alpha: 0.6)),
-      ),
-      child: Text(
-        label,
-        style: AppTypography.labelSm.tabular.copyWith(
-          color: AppColors.primary,
-          letterSpacing: 0.5,
-        ),
       ),
     );
   }

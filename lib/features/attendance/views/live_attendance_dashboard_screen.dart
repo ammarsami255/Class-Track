@@ -638,23 +638,9 @@ class _AttendanceListPanel extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: AppSpacing.xs,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceElevated,
-                  borderRadius: AppRadii.smRadius,
-                  border: Border.all(color: AppColors.outline),
-                ),
-                child: Text(
-                  'ABSENT',
-                  style: AppTypography.labelSm.copyWith(
-                    color: AppColors.onSurfaceVariant,
-                    letterSpacing: 0.6,
-                  ),
-                ),
+              const AppStatusBadge(
+                label: 'ABSENT',
+                tone: AppStatusTone.neutral,
               ),
             ],
           ),
@@ -814,11 +800,8 @@ class _QuizResultsPanel extends StatelessWidget {
             width: double.infinity,
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: AppColors.primaryContainer.withValues(alpha: 0.35),
+              color: AppColors.primaryContainer,
               borderRadius: AppRadii.mdRadius,
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.6),
-              ),
             ),
             child: Text(
               '${viewModel.pendingManualReviewCount} submission(s) include essay questions pending instructor review. Tap View Answers below to grade.',

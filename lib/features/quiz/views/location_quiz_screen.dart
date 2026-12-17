@@ -181,11 +181,8 @@ class _LocationQuizScreenState extends State<LocationQuizScreen> {
           Container(
             padding: const EdgeInsets.all(AppSpacing.sm),
             decoration: BoxDecoration(
-              color: AppColors.primaryContainer.withValues(alpha: 0.28),
+              color: AppColors.surfaceElevated,
               borderRadius: AppRadii.mdRadius,
-              border: Border.all(
-                color: AppColors.primary.withValues(alpha: 0.55),
-              ),
             ),
             child: Row(
               children: <Widget>[
@@ -926,14 +923,13 @@ class _MetaPill extends StatelessWidget {
         vertical: 4,
       ),
       decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
+        color: AppColors.secondaryButton,
         borderRadius: AppRadii.smRadius,
-        border: Border.all(color: AppColors.outlineVariant),
       ),
       child: Text(
         label,
         style: AppTypography.bodySm.tabular.copyWith(
-          color: AppColors.onSurfaceVariant,
+          color: AppColors.onSurface,
         ),
       ),
     );
