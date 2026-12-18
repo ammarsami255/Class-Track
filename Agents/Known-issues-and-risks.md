@@ -87,8 +87,8 @@ This document tracks all verified bugs, missing features, native configuration g
 
 ### `ISSUE-09` — Automated Test Coverage Percentage Pending (`M4`)
 - **Severity:** Medium *(Pass `P7` complete; Merit `M4` coverage report pending)*
-- **Description:** All `P7` Pass test requirements are now met and passing (`81/81` tests across `test/widget_test.dart`, `test/viewmodels_test.dart`, `test/mobile_validation_test.dart`, `test/screens_05_06_test.dart`, `test/screen_07_test.dart`, `test/screens_08_09_10_test.dart`, `test/screens_11_12_13_test.dart`, and `test/screens_14_15_test.dart`), including centralized real-time GPS off/on monitoring, foreground resume recovery, permission-vs-service error separation, synchronous listener disposal, teacher submission answer inspection & essay Right/False grading (`SubmissionReviewViewModel` + `screen_07_test.dart`), sign-in role-vs-account mismatch validation, explicit exact-radius boundary `Mode1PunchInViewModel.isWithinRadius(50.0, 50.0)` tests (`Q12`), Mode 1 (`"Outside allowed area"`), Screens 11–13 edge cases, History ViewModels with fake/mock repositories, and all 4 mobile widths (`360/375/390/430`). Running `flutter test --coverage` for `M4` / `R8` remains.
-- **Evidence:** `test/*.dart` (`81/81` passing).
+- **Description:** All `P7` Pass test requirements and AI Essay Grading tests are now met and passing (`89/89` Flutter tests across all 8 `test/*.dart` files + `12/12` Node.js worker tests in `backend/ai-grading/test/*.test.js`), covering rubric approval & versioning (`06`), `SubmissionReviewViewModel` criterion overrides/approval/immutability (`07`), student unapproved-mark isolation (`12`), centralized real-time GPS off/on monitoring, role-mismatch auth, exact-radius boundary `isWithinRadius(50, 50)`, history ViewModels, and all 4 mobile widths (`360/375/390/430`). Running `flutter test --coverage` for `M4` / `R8` remains.
+- **Evidence:** `test/*.dart` (`89/89` passing), `backend/ai-grading/test/*.test.js` (`12/12` passing).
 - **Current Status:** Mitigated (`P7` complete; `--coverage` percentage generation pending).
 
 ---
@@ -142,6 +142,16 @@ This document tracks all verified bugs, missing features, native configuration g
 - **Evidence:** `Assign-pdf/Mobile Programming II Assignment 2 2026.pdf` (pp. 1, 4–6).
 - **Suggested Solution:** Prioritize Pass completeness (`07`–`13`, `P5` explicit controller, `P6` ML Kit QR, `P7`, `P8`) strictly before optimization/optional Cloud AI work.
 - **Current Status:** Active Schedule Risk.
+
+---
+
+### `ISSUE-15` — Local Node.js AI Grading Worker Operational Dependency
+- **Severity:** Medium
+- **Description:** Because Firebase project `class-track-13e3a` runs on the **Spark plan (`Billing Enabled: No`)**, Cloud Functions cannot be deployed. The AI Essay Grading Worker (`backend/ai-grading/`) runs locally via `npm start` using Firebase Admin SDK (`class-track-13e3a-firebase-adminsdk-*.json` auto-detected) and Google Gemini (`gemini-3.5-flash-lite` with automatic fallback to `gemini-3.1-flash-lite`, `gemini-flash-lite-latest`, and `gemini-3.1-flash-lite-preview` on `503`/`429` spikes). Both `.env` and the Firebase Admin JSON are `.gitignore`-excluded. While the local worker is offline, pending Essay grading jobs and rubric suggestion requests remain queued safely in Firestore (`ai_grading_jobs`, `rubric_suggestion_requests`) and resume on restart.
+- **Impact:** Automatic AI essay evaluation and live Gemini suggestions pause whenever `npm start` is not running locally; Essay questions without an approved Rubric cleanly fall back to manual grading (`NO_APPROVED_RUBRIC` -> `Manual grading · No rubric attached`).
+- **Evidence:** `backend/ai-grading/README.md`, `backend/ai-grading/src/{index,worker,providers/geminiProvider}.js`, `.gitignore`, `12/12` `npm test`, `89/89` `flutter test --no-pub`.
+- **Suggested Solution:** Keep `npm start` running locally inside `backend/ai-grading/` during demonstrations, and click **Approve Rubric (vN)** in Quiz Editor before saving Essay questions meant for AI grading.
+- **Current Status:** Operational Dependency (Live Credentials Configured & Verified Locally).
 
 ---
 

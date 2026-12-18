@@ -25,6 +25,8 @@ import 'package:classtrack/features/profile_identity/models/device_permission_it
 import 'package:classtrack/features/profile_identity/repositories/mock_profile_repository.dart';
 import 'package:classtrack/features/profile_identity/viewmodels/profile_viewmodel.dart';
 import 'package:classtrack/features/qr_scanner/viewmodels/qr_scanner_viewmodel.dart';
+import 'package:classtrack/features/quiz/models/ai_essay_evaluation.dart';
+import 'package:classtrack/features/quiz/models/essay_rubric.dart';
 import 'package:classtrack/features/quiz/models/quiz.dart';
 import 'package:classtrack/features/quiz/models/quiz_draft.dart';
 import 'package:classtrack/features/quiz/models/quiz_question.dart';
@@ -33,6 +35,7 @@ import 'package:classtrack/features/quiz/repositories/mock_quiz_repository.dart'
 import 'package:classtrack/features/quiz/repositories/quiz_repository.dart';
 import 'package:classtrack/features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import 'package:classtrack/features/quiz/viewmodels/quiz_editor_viewmodel.dart';
+import 'package:classtrack/features/quiz/viewmodels/quiz_result_viewmodel.dart';
 import 'package:classtrack/features/quiz/viewmodels/submission_review_viewmodel.dart';
 import 'package:classtrack/features/student_classes/models/student_enrolled_class_item.dart';
 import 'package:classtrack/features/student_classes/viewmodels/student_classes_viewmodel.dart';
@@ -2720,6 +2723,480 @@ void main() {
       },
     );
   });
+
+  group('AI Essay Grading & Rubric Workflows', () {
+    test(
+      'QuizEditorViewModel requires explicit teacher approval for AI-suggested rubrics and increments version on edit',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final QuizEditorViewModel editorVm = QuizEditorViewModel(quizRepo);
+        final ClassSummary cs402 = store.classes.first;
+
+        editorVm.initialize(
+          QuizEditorArgs(
+            classSummary: cs402,
+            initialDraft: QuizDraft.empty(
+              title: 'Databases Essay Quiz',
+              initialQuestionCount: 1,
+            ),
+          ),
+        );
+        editorVm.updateQuizSettings(title: 'Databases Essay Quiz');
+
+        // Configure Q1 as a 10-mark Essay question
+        editorVm.setQuestionType(0, QuizQuestionType.essay);
+        editorVm.setQuestionPoints(0, 10.0);
+        editorVm.updatePrompt(
+          0,
+          'Explain the differences between SQL and NoSQL databases.',
+        );
+        editorVm.updateSampleAnswer(
+          0,
+          'SQL databases are relational with fixed schemas; NoSQL are schema-flexible.',
+        );
+
+        await editorVm.suggestRubricWithAi(0);
+        final QuizDraftQuestion suggestedQ = editorVm.questions.first;
+        expect(suggestedQ.rubricCriteria, isNotEmpty);
+        // Must NEVER be auto-approved without teacher action
+        expect(suggestedQ.rubricApproved, isFalse);
+        expect(suggestedQ.rubricVersion, 1);
+
+        // Saving before approval must be blocked
+        final QuizEditorResult? blockedSave = await editorVm.saveQuiz();
+        expect(blockedSave, isNull);
+        expect(
+          editorVm.errorMessage,
+          contains('explicitly approve the Essay Rubric'),
+        );
+
+        // Explicit teacher approval allows saving version 1
+        editorVm.approveRubric(0);
+        expect(editorVm.questions.first.rubricApproved, isTrue);
+
+        final QuizEditorResult? savedResult = await editorVm.saveQuiz();
+        expect(savedResult, isNotNull);
+        final Quiz savedQuiz = savedResult!.quiz;
+        final List<QuizQuestion> savedQuestions = await quizRepo
+            .fetchQuizQuestions(savedQuiz.quizId);
+        expect(savedQuestions.single.rubricVersion, 1);
+        final EssayRubric? rubricV1 = await quizRepo.getEssayRubric(
+          savedQuestions.single.rubricId!,
+        );
+        expect(rubricV1, isNotNull);
+        expect(rubricV1!.version, 1);
+        expect(rubricV1.status, RubricStatus.approved);
+
+        // Editing approved criteria resets approval and creates version 2
+        editorVm.initialize(
+          QuizEditorArgs(
+            classSummary: cs402,
+            initialDraft: QuizDraft.fromSaved(
+              quiz: savedQuiz,
+              questions: savedQuestions,
+            ),
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        editorVm.updateRubricCriterion(
+          0,
+          0,
+          title: 'Revised Core Concept',
+        );
+        expect(editorVm.questions.first.rubricApproved, isFalse);
+        expect(editorVm.questions.first.rubricVersion, 2);
+
+        editorVm.approveRubric(0);
+        final QuizEditorResult? updatedResult = await editorVm.saveQuiz();
+        expect(updatedResult, isNotNull);
+        final List<QuizQuestion> v2Questions = await quizRepo
+            .fetchQuizQuestions(updatedResult!.quiz.quizId);
+        expect(v2Questions.single.rubricVersion, 2);
+        final EssayRubric? rubricV2 = await quizRepo.getEssayRubric(
+          v2Questions.single.rubricId!,
+        );
+        expect(rubricV2, isNotNull);
+        expect(rubricV2!.version, 2);
+        // V1 must remain intact in repository history
+        final EssayRubric? preservedV1 = await quizRepo.getEssayRubric(
+          rubricV1.rubricId,
+        );
+        expect(preservedV1?.version, 1);
+
+        editorVm.dispose();
+      },
+    );
+
+    test(
+      'SubmissionReviewViewModel reviews AI proposal, applies overrides, syncs scores, and blocks overwrite after approval',
+      () async {
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository(store);
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final ClassSummary cs402 = store.classes.first;
+        const AuthUser teacher = AuthUser(
+          uid: 'teacher_fac_1042',
+          fullName: 'Dr. Karim El-Sayed',
+          role: UserRole.teacher,
+          academicId: 'FAC-1042',
+          email: 'karim.elsayed@nctu.edu.eg',
+        );
+        const AuthUser student = AuthUser(
+          uid: 'student_20231408',
+          fullName: 'Tariq Mansour',
+          role: UserRole.student,
+          academicId: '20231408',
+          email: 'tariq.mansour@nctu.edu.eg',
+        );
+
+        const EssayRubric rubric = EssayRubric(
+          rubricId: 'q_essay_rubric_v1',
+          questionId: 'q_essay',
+          quizId: 'quiz_ai_1',
+          classId: 'class_cs402',
+          teacherId: 'teacher_fac_1042',
+          version: 1,
+          maximumMarks: 10,
+          criteria: <RubricCriterion>[
+            RubricCriterion(
+              criterionId: 'c1',
+              title: 'SQL Explanation',
+              description: 'Relational model and schema.',
+              maxMarks: 2,
+              order: 0,
+            ),
+            RubricCriterion(
+              criterionId: 'c2',
+              title: 'Key Differences',
+              description: 'Scalability and ACID vs BASE.',
+              maxMarks: 3,
+              order: 1,
+            ),
+            RubricCriterion(
+              criterionId: 'c3',
+              title: 'Practical Examples',
+              description: 'Real DBMS examples.',
+              maxMarks: 5,
+              order: 2,
+            ),
+          ],
+          status: RubricStatus.approved,
+          approvedBy: 'teacher_fac_1042',
+        );
+
+        final List<QuizQuestion> questions = <QuizQuestion>[
+          QuizQuestion(
+            questionId: 'q_essay',
+            order: 0,
+            prompt: 'Explain SQL vs NoSQL databases.',
+            type: QuizQuestionType.essay,
+            points: 10,
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            rubric: rubric,
+          ),
+        ];
+
+        final Quiz savedQuiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_ai_1',
+            sessionId: '',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'AI Essay Check',
+            questionCount: 1,
+            totalMarks: 10,
+            passingScorePercent: 60,
+          ),
+          questions: questions,
+        );
+        final AttendanceSession session = await attendanceRepo.startSession(
+          classId: 'class_cs402',
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(seconds: 120),
+          quizId: savedQuiz.quizId,
+        );
+        final Quiz boundQuiz = savedQuiz.copyWith(sessionId: session.sessionId);
+        final QuizSubmission submitted = await quizRepo.submitQuizAnswers(
+          quiz: boundQuiz,
+          questions: questions,
+          student: student,
+          questionAnswers: const <QuizQuestionAnswer>[
+            QuizQuestionAnswer(
+              questionId: 'q_essay',
+              type: QuizQuestionType.essay,
+              textAnswer: 'SQL uses structured tables while NoSQL stores JSON.',
+              requiresManualReview: true,
+              maxMarks: 10,
+            ),
+          ],
+        );
+        await attendanceRepo.submitAttendanceRecord(
+          session: session,
+          student: student,
+          studentLocation: const GeoPointData(
+            latitude: 30.02851,
+            longitude: 31.49121,
+          ),
+          quizScore: 0,
+          quizTotal: 1,
+        );
+
+        final String jobDocId = '${submitted.submissionId}_q_essay';
+        quizRepo.seedAiJob(
+          AiGradingJob(
+            jobId: jobDocId,
+            submissionId: submitted.submissionId,
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            questionId: 'q_essay',
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            status: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+        quizRepo.seedAiEvaluation(
+          AiEssayEvaluation(
+            evaluationId: jobDocId,
+            submissionId: submitted.submissionId,
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            questionId: 'q_essay',
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            maximumMarks: 10,
+            evaluations: const <AiCriterionEvaluation>[
+              AiCriterionEvaluation(
+                criterionId: 'c1',
+                title: 'SQL Explanation',
+                maxMarks: 2,
+                result: AiCriterionResult.yes,
+                awardMarks: 2,
+                explanation: 'Correctly mentions structured tables.',
+                evidence: 'SQL uses structured tables',
+              ),
+              AiCriterionEvaluation(
+                criterionId: 'c2',
+                title: 'Key Differences',
+                maxMarks: 3,
+                result: AiCriterionResult.partial,
+                awardMarks: 1.5,
+                explanation: 'Mentions structure but misses scalability.',
+                missingConcepts: <String>['Horizontal scaling'],
+              ),
+              AiCriterionEvaluation(
+                criterionId: 'c3',
+                title: 'Practical Examples',
+                maxMarks: 5,
+                result: AiCriterionResult.no,
+                awardMarks: 0,
+                explanation: 'No concrete examples provided.',
+                missingConcepts: <String>['PostgreSQL', 'MongoDB'],
+              ),
+            ],
+            proposedTotalMarks: 3.5,
+            generalFeedback: 'Good start; include scalability and examples.',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            promptVersion: 'v1',
+            teacherApprovalStatus: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+
+        // Live dashboard reflects AI job status
+        final LiveDashboardViewModel dashVm = LiveDashboardViewModel(
+          attendanceRepo,
+          MockEnrollmentRepository(store),
+          quizRepo,
+        );
+        await dashVm.initialize(
+          LiveDashboardArgs(
+            classSummary: cs402,
+            session: session,
+            teacher: teacher,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          dashVm.primaryAiStatusForSubmission(submitted.submissionId),
+          AiGradingJobStatus.awaitingTeacherApproval,
+        );
+        expect(dashVm.aiReadyReviewCount, 1);
+
+        // Student result view hides unapproved AI marks
+        final QuizResultViewModel resultVm = QuizResultViewModel(quizRepo);
+        resultVm.initialize(
+          QuizResultArgs(
+            classSummary: cs402,
+            quiz: boundQuiz,
+            questions: questions,
+            submission: submitted,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          resultVm.summaryAiStatus,
+          AiGradingJobStatus.awaitingTeacherApproval,
+        );
+        expect(resultVm.liveSubmission!.hasPendingManualReview, isTrue);
+        expect(resultVm.liveSubmission!.earnedMarks, 0);
+
+        // Teacher opens review, rejects/re-evaluates, then approves with override
+        final SubmissionReviewViewModel reviewVm = SubmissionReviewViewModel(
+          quizRepo,
+          attendanceRepo,
+        );
+        await reviewVm.initialize(
+          SubmissionReviewArgs(
+            classSummary: cs402,
+            submission: submitted,
+            quiz: boundQuiz,
+            teacher: teacher,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+        expect(reviewVm.aiEvaluationFor('q_essay')?.proposedTotalMarks, 3.5);
+        expect(reviewVm.previewFinalMarksFor('q_essay'), 3.5);
+
+        expect(await reviewVm.rejectAiEvaluation(questionId: 'q_essay'), isTrue);
+        await Future<void>.delayed(Duration.zero);
+        expect(
+          reviewVm.aiEvaluationFor('q_essay')?.teacherApprovalStatus,
+          AiGradingJobStatus.rejected,
+        );
+
+        expect(
+          await reviewVm.requestAiReevaluation(questionId: 'q_essay'),
+          isTrue,
+        );
+        expect(quizRepo.reevaluationRequestsCount, 1);
+
+        // Simulate re-evaluated proposal arriving
+        quizRepo.seedAiJob(
+          AiGradingJob(
+            jobId: jobDocId,
+            submissionId: submitted.submissionId,
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            questionId: 'q_essay',
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            status: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+        quizRepo.seedAiEvaluation(
+          AiEssayEvaluation(
+            evaluationId: jobDocId,
+            submissionId: submitted.submissionId,
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            questionId: 'q_essay',
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            maximumMarks: 10,
+            evaluations: const <AiCriterionEvaluation>[
+              AiCriterionEvaluation(
+                criterionId: 'c1',
+                title: 'SQL Explanation',
+                maxMarks: 2,
+                result: AiCriterionResult.yes,
+                awardMarks: 2,
+                explanation: 'Correctly mentions structured tables.',
+              ),
+              AiCriterionEvaluation(
+                criterionId: 'c2',
+                title: 'Key Differences',
+                maxMarks: 3,
+                result: AiCriterionResult.partial,
+                awardMarks: 1.5,
+                explanation: 'Misses horizontal scaling.',
+              ),
+              AiCriterionEvaluation(
+                criterionId: 'c3',
+                title: 'Practical Examples',
+                maxMarks: 5,
+                result: AiCriterionResult.no,
+                awardMarks: 0,
+                explanation: 'Missing concrete examples.',
+              ),
+            ],
+            proposedTotalMarks: 3.5,
+            generalFeedback: 'Add concrete database examples.',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            promptVersion: 'v1',
+            teacherApprovalStatus: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+        await Future<void>.delayed(Duration.zero);
+
+        // Teacher overrides c3 -> PARTIAL (+2.5 => total 6.0 / 10)
+        reviewVm.setCriterionOverride(
+          questionId: 'q_essay',
+          criterionId: 'c3',
+          result: AiCriterionResult.partial,
+        );
+        reviewVm.setTeacherFeedbackNote(
+          questionId: 'q_essay',
+          note: 'Good intuition, mention PostgreSQL next time.',
+        );
+        expect(reviewVm.previewFinalMarksFor('q_essay'), 6.0);
+
+        expect(
+          await reviewVm.approveAiEvaluation(questionId: 'q_essay'),
+          isTrue,
+        );
+        expect(reviewVm.submission!.earnedMarks, 6.0);
+        expect(reviewVm.submission!.hasPendingManualReview, isFalse);
+        expect(reviewVm.submission!.passed, isTrue);
+
+        final QuizQuestionAnswer? approvedAnswer =
+            reviewVm.submission!.answerForQuestion('q_essay');
+        expect(approvedAnswer?.isPartiallyCorrect, isTrue);
+        expect(approvedAnswer?.approvedCriteriaFeedback.length, 3);
+        expect(
+          approvedAnswer?.teacherFeedback,
+          contains('Good intuition'),
+        );
+
+        // Cannot re-evaluate / overwrite after teacher approval
+        expect(
+          await reviewVm.requestAiReevaluation(questionId: 'q_essay'),
+          isFalse,
+        );
+        expect(reviewVm.errorMessage, contains('already teacher-approved'));
+
+        // Student result ViewModel refreshes automatically upon approval
+        await Future<void>.delayed(Duration.zero);
+        expect(resultVm.liveSubmission!.hasPendingManualReview, isFalse);
+        expect(resultVm.liveSubmission!.earnedMarks, 6.0);
+
+        reviewVm.dispose();
+        resultVm.dispose();
+        dashVm.dispose();
+      },
+    );
+  });
 }
 
 class _FailingAttendanceRepository implements AttendanceRepository {
@@ -2870,4 +3347,67 @@ class _FailingQuizRepository implements QuizRepository {
     required String classId,
     required String studentId,
   }) async => const <QuizSubmission>[];
+
+  @override
+  Future<EssayRubric?> getEssayRubric(String rubricId) async => null;
+
+  @override
+  Future<List<RubricCriterion>> suggestRubricCriteria({
+    required String classId,
+    required String teacherId,
+    required String questionId,
+    required String questionPrompt,
+    required double maximumMarks,
+    String? modelAnswer,
+  }) {
+    throw Exception('firestore error');
+  }
+
+  @override
+  Stream<List<AiGradingJob>> watchSessionAiGradingJobs({
+    required String sessionId,
+    required String teacherId,
+  }) => const Stream<List<AiGradingJob>>.empty();
+
+  @override
+  Stream<List<AiGradingJob>> watchSubmissionAiGradingJobs({
+    required String submissionId,
+    required String studentId,
+  }) => const Stream<List<AiGradingJob>>.empty();
+
+  @override
+  Stream<AiEssayEvaluation?> watchEvaluationForQuestion({
+    required String submissionId,
+    required String questionId,
+    required String userId,
+    required bool isTeacher,
+  }) => const Stream<AiEssayEvaluation?>.empty();
+
+  @override
+  Future<QuizSubmission> approveAiEvaluation({
+    required QuizSubmission submission,
+    required List<QuizQuestion> questions,
+    required AiEssayEvaluation evaluation,
+    required Map<String, AiCriterionResult?> criterionOverrides,
+    required String approvedBy,
+    String? teacherFeedbackNote,
+  }) {
+    throw Exception('firestore error');
+  }
+
+  @override
+  Future<void> rejectAiEvaluation({
+    required AiEssayEvaluation evaluation,
+    String? reason,
+  }) {
+    throw Exception('firestore error');
+  }
+
+  @override
+  Future<void> requestEssayReevaluation({
+    required QuizSubmission submission,
+    required QuizQuestion question,
+  }) {
+    throw Exception('firestore error');
+  }
 }

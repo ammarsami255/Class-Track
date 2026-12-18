@@ -7,6 +7,7 @@ import '../../authentication/models/auth_user.dart';
 import '../../class_details/models/enrolled_student.dart';
 import '../../class_details/repositories/enrollment_repository.dart';
 import '../../quiz/models/quiz.dart';
+import '../../quiz/models/ai_essay_evaluation.dart';
 import '../../quiz/models/quiz_submission.dart';
 import '../../quiz/repositories/quiz_repository.dart';
 import '../../teacher_classes/models/class_summary.dart';
@@ -73,6 +74,9 @@ class LiveDashboardViewModel extends ChangeNotifier {
   StreamSubscription<List<AttendanceRecord>>? _recordsSub;
   StreamSubscription<List<EnrolledStudent>>? _rosterSub;
   StreamSubscription<List<QuizSubmission>>? _submissionsSub;
+  StreamSubscription<List<AiGradingJob>>? _aiJobsSub;
+  Map<String, List<AiGradingJob>> _aiJobsBySubmission =
+      <String, List<AiGradingJob>>{};
 
   ClassSummary? get classSummary => _args?.classSummary;
   AuthUser? get teacher => _args?.teacher;
@@ -196,6 +200,36 @@ class LiveDashboardViewModel extends ChangeNotifier {
       .where((QuizSubmission s) => s.hasPendingManualReview)
       .length;
 
+  List<AiGradingJob> aiJobsForSubmission(String submissionId) {
+    return _aiJobsBySubmission[submissionId] ?? const <AiGradingJob>[];
+  }
+
+  AiGradingJobStatus? primaryAiStatusForSubmission(String submissionId) {
+    final List<AiGradingJob> jobs = aiJobsForSubmission(submissionId);
+    if (jobs.isEmpty) return null;
+    const List<AiGradingJobStatus> priority = <AiGradingJobStatus>[
+      AiGradingJobStatus.awaitingTeacherApproval,
+      AiGradingJobStatus.processing,
+      AiGradingJobStatus.pending,
+      AiGradingJobStatus.requiresReview,
+      AiGradingJobStatus.failed,
+      AiGradingJobStatus.rejected,
+      AiGradingJobStatus.approved,
+    ];
+    for (final AiGradingJobStatus status in priority) {
+      if (jobs.any((AiGradingJob j) => j.status == status)) {
+        return status;
+      }
+    }
+    return jobs.first.status;
+  }
+
+  int get aiReadyReviewCount => _submissions.where((QuizSubmission s) {
+    if (!s.hasPendingManualReview) return false;
+    return primaryAiStatusForSubmission(s.submissionId) ==
+        AiGradingJobStatus.awaitingTeacherApproval;
+  }).length;
+
   List<ScoreDistributionBucket> get scoreDistribution {
     final int total = _submissions.length;
     final bool useLegacyFiveScale =
@@ -262,6 +296,7 @@ class LiveDashboardViewModel extends ChangeNotifier {
     _records = const <AttendanceRecord>[];
     _roster = const <EnrolledStudent>[];
     _submissions = const <QuizSubmission>[];
+    _aiJobsBySubmission = <String, List<AiGradingJob>>{};
     _quiz = null;
     _session = args.session;
     notifyListeners();
@@ -359,6 +394,27 @@ class LiveDashboardViewModel extends ChangeNotifier {
               _submissions = updatedSubmissions;
               notifyListeners();
             });
+        _aiJobsSub = _quizRepository
+            .watchSessionAiGradingJobs(
+              sessionId: resolvedSession.sessionId,
+              teacherId: teacherId,
+            )
+            .listen(
+              (List<AiGradingJob> updatedJobs) {
+                final Map<String, List<AiGradingJob>> grouped =
+                    <String, List<AiGradingJob>>{};
+                for (final AiGradingJob job in updatedJobs) {
+                  grouped
+                      .putIfAbsent(job.submissionId, () => <AiGradingJob>[])
+                      .add(job);
+                }
+                _aiJobsBySubmission = grouped;
+                notifyListeners();
+              },
+              onError: (_) {
+                // Non-fatal: manual review remains available if worker jobs aren't created yet.
+              },
+            );
       }
     } catch (_) {
       _errorMessage = 'Unable to load the live attendance dashboard.';
@@ -454,10 +510,12 @@ class LiveDashboardViewModel extends ChangeNotifier {
     await _recordsSub?.cancel();
     await _rosterSub?.cancel();
     await _submissionsSub?.cancel();
+    await _aiJobsSub?.cancel();
     _sessionSub = null;
     _recordsSub = null;
     _rosterSub = null;
     _submissionsSub = null;
+    _aiJobsSub = null;
   }
 
   void clear({bool notify = true}) {
@@ -485,6 +543,7 @@ class LiveDashboardViewModel extends ChangeNotifier {
     unawaited(_recordsSub?.cancel());
     unawaited(_rosterSub?.cancel());
     unawaited(_submissionsSub?.cancel());
+    unawaited(_aiJobsSub?.cancel());
     super.dispose();
   }
 }

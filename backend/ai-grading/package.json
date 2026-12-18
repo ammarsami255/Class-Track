@@ -1,0 +1,21 @@
+{
+  "name": "classtrack-ai-grading-worker",
+  "version": "1.0.0",
+  "description": "Local Spark-compatible Node.js AI Essay Grading & Rubric Suggestion Worker for ClassTrack",
+  "private": true,
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@google/genai": "^1.30.0",
+    "dotenv": "^16.4.7",
+    "firebase-admin": "^13.6.0",
+    "zod": "^3.25.0"
+  }
+}

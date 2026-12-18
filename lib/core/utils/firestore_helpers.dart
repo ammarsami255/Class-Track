@@ -20,4 +20,8 @@ abstract final class FirestoreCollections {
   static const String quizzes = 'quizzes';
   static const String questions = 'questions';
   static const String quizSubmissions = 'quiz_submissions';
+  static const String essayRubrics = 'essay_rubrics';
+  static const String rubricSuggestionRequests = 'rubric_suggestion_requests';
+  static const String aiGradingJobs = 'ai_grading_jobs';
+  static const String aiEvaluations = 'ai_evaluations';
 }

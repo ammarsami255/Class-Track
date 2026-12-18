@@ -1,3 +1,5 @@
+import 'essay_rubric.dart';
+
 /// Supported dynamic question formats inside a ClassTrack quiz.
 enum QuizQuestionType {
   mcq,
@@ -87,6 +89,9 @@ class QuizQuestion {
   final double points;
   final String? attachmentUrl;
   final String? explanation;
+  final String? rubricId;
+  final int? rubricVersion;
+  final EssayRubric? rubric;
 
   const QuizQuestion({
     required this.questionId,
@@ -105,6 +110,9 @@ class QuizQuestion {
     this.points = 1.0,
     this.attachmentUrl,
     this.explanation,
+    this.rubricId,
+    this.rubricVersion,
+    this.rubric,
   }) : _correctOptionIndices = correctOptionIndices,
        _legacyCorrectOptionIndex = correctOptionIndex;
 
@@ -181,6 +189,10 @@ class QuizQuestion {
         'attachmentUrl': attachmentUrl!.trim(),
       if (explanation != null && explanation!.trim().isNotEmpty)
         'explanation': explanation!.trim(),
+      if (rubricId != null && rubricId!.trim().isNotEmpty)
+        'rubricId': rubricId!.trim(),
+      if (rubricVersion != null && rubricVersion! > 0)
+        'rubricVersion': rubricVersion,
     };
   }
 
@@ -238,6 +250,8 @@ class QuizQuestion {
       points: (map['points'] as num?)?.toDouble() ?? 1.0,
       attachmentUrl: map['attachmentUrl'] as String?,
       explanation: map['explanation'] as String?,
+      rubricId: map['rubricId'] as String?,
+      rubricVersion: (map['rubricVersion'] as num?)?.toInt(),
     );
   }
 }

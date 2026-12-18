@@ -1,4 +1,5 @@
 import '../../../core/utils/firestore_helpers.dart';
+import 'ai_essay_evaluation.dart';
 import 'quiz_question.dart';
 
 /// Structured per-question answer recorded by a student for any [QuizQuestionType].
@@ -13,6 +14,9 @@ class QuizQuestionAnswer {
   final bool requiresManualReview;
   final double earnedMarks;
   final double maxMarks;
+  final List<AiCriterionEvaluation> approvedCriteriaFeedback;
+  final String? teacherFeedback;
+  final String? approvedBy;
 
   const QuizQuestionAnswer({
     required this.questionId,
@@ -25,7 +29,13 @@ class QuizQuestionAnswer {
     this.requiresManualReview = false,
     this.earnedMarks = 0.0,
     this.maxMarks = 1.0,
+    this.approvedCriteriaFeedback = const <AiCriterionEvaluation>[],
+    this.teacherFeedback,
+    this.approvedBy,
   });
+
+  bool get isPartiallyCorrect =>
+      !requiresManualReview && isCorrect == null && earnedMarks > 0.001;
 
   bool isAnsweredFor(QuizQuestion question) {
     switch (question.type) {
@@ -177,6 +187,9 @@ class QuizQuestionAnswer {
     bool? requiresManualReview,
     double? earnedMarks,
     double? maxMarks,
+    List<AiCriterionEvaluation>? approvedCriteriaFeedback,
+    Object? teacherFeedback = _sentinel,
+    Object? approvedBy = _sentinel,
   }) {
     return QuizQuestionAnswer(
       questionId: questionId,
@@ -193,6 +206,14 @@ class QuizQuestionAnswer {
       requiresManualReview: requiresManualReview ?? this.requiresManualReview,
       earnedMarks: earnedMarks ?? this.earnedMarks,
       maxMarks: maxMarks ?? this.maxMarks,
+      approvedCriteriaFeedback:
+          approvedCriteriaFeedback ?? this.approvedCriteriaFeedback,
+      teacherFeedback: identical(teacherFeedback, _sentinel)
+          ? this.teacherFeedback
+          : teacherFeedback as String?,
+      approvedBy: identical(approvedBy, _sentinel)
+          ? this.approvedBy
+          : approvedBy as String?,
     );
   }
 
@@ -208,6 +229,14 @@ class QuizQuestionAnswer {
       'requiresManualReview': requiresManualReview,
       'earnedMarks': earnedMarks,
       'maxMarks': maxMarks,
+      if (approvedCriteriaFeedback.isNotEmpty)
+        'approvedCriteriaFeedback': approvedCriteriaFeedback
+            .map((AiCriterionEvaluation c) => c.toMap())
+            .toList(growable: false),
+      if (teacherFeedback != null && teacherFeedback!.trim().isNotEmpty)
+        'teacherFeedback': teacherFeedback!.trim(),
+      if (approvedBy != null && approvedBy!.trim().isNotEmpty)
+        'approvedBy': approvedBy!.trim(),
     };
   }
 
@@ -219,6 +248,8 @@ class QuizQuestionAnswer {
     final Map<dynamic, dynamic> rawMatching =
         map['matchingSelections'] as Map<dynamic, dynamic>? ??
         const <dynamic, dynamic>{};
+    final List<dynamic> rawApprovedCriteria =
+        map['approvedCriteriaFeedback'] as List<dynamic>? ?? const <dynamic>[];
 
     return QuizQuestionAnswer(
       questionId: map['questionId'] as String? ?? '',
@@ -238,6 +269,15 @@ class QuizQuestionAnswer {
       requiresManualReview: map['requiresManualReview'] as bool? ?? false,
       earnedMarks: (map['earnedMarks'] as num?)?.toDouble() ?? 0.0,
       maxMarks: (map['maxMarks'] as num?)?.toDouble() ?? 1.0,
+      approvedCriteriaFeedback: rawApprovedCriteria
+          .map(
+            (dynamic e) => AiCriterionEvaluation.fromMap(
+              (e as Map<dynamic, dynamic>).cast<String, dynamic>(),
+            ),
+          )
+          .toList(growable: false),
+      teacherFeedback: map['teacherFeedback'] as String?,
+      approvedBy: map['approvedBy'] as String?,
     );
   }
 }

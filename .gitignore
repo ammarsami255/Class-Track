@@ -47,9 +47,16 @@ app.*.map.json
 /android/app/build/
 
 # Local environment secrets and private credentials
+node_modules/
+**/node_modules/
 .env
 .env.*
 !.env.example
+Api_KEY
+**/Api_KEY
+Api_KEY.txt
+**/Api_KEY.txt
+!Api_KEY.example
 *service*account*.json
 *adminsdk*.json
 *firebase-adminsdk*.json

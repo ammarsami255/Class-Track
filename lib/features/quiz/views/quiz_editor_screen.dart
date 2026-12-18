@@ -6,9 +6,11 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/app_status_badge.dart';
 import '../../../core/widgets/state_feedback_views.dart';
 import '../../authentication/models/auth_user.dart';
 import '../../authentication/viewmodels/authentication_viewmodel.dart';
+import '../models/essay_rubric.dart';
 import '../models/quiz.dart';
 import '../models/quiz_draft.dart';
 import '../models/quiz_question.dart';
@@ -397,10 +399,27 @@ class _QuizEditorScreenState extends State<QuizEditorScreen> {
 
       case QuizQuestionType.essay:
         return _EssayConfigEditor(
-          questionId: question.questionId,
-          sampleAnswer: question.sampleAnswer,
+          question: question,
+          isSuggestingRubric: viewModel.isSuggestingRubric,
           onSampleAnswerChanged: (String val) =>
               viewModel.updateSampleAnswer(qIndex, val),
+          onAddCriterion: () => viewModel.addRubricCriterion(qIndex),
+          onSuggestWithAi: () => viewModel.suggestRubricWithAi(qIndex),
+          onUpdateCriterion: (
+            int cIdx, {
+            String? title,
+            String? description,
+            double? maxMarks,
+          }) => viewModel.updateRubricCriterion(
+            qIndex,
+            cIdx,
+            title: title,
+            description: description,
+            maxMarks: maxMarks,
+          ),
+          onRemoveCriterion: (int cIdx) =>
+              viewModel.removeRubricCriterion(qIndex, cIdx),
+          onApproveRubric: () => viewModel.approveRubric(qIndex),
         );
 
       case QuizQuestionType.fillInTheBlank:
@@ -1166,18 +1185,56 @@ class _ShortAnswerEditor extends StatelessWidget {
 }
 
 class _EssayConfigEditor extends StatelessWidget {
-  final String questionId;
-  final String sampleAnswer;
+  final QuizDraftQuestion question;
+  final bool isSuggestingRubric;
   final ValueChanged<String> onSampleAnswerChanged;
+  final VoidCallback onAddCriterion;
+  final VoidCallback onSuggestWithAi;
+  final void Function(
+    int criterionIndex, {
+    String? title,
+    String? description,
+    double? maxMarks,
+  })
+  onUpdateCriterion;
+  final ValueChanged<int> onRemoveCriterion;
+  final VoidCallback onApproveRubric;
 
   const _EssayConfigEditor({
-    required this.questionId,
-    required this.sampleAnswer,
+    required this.question,
+    required this.isSuggestingRubric,
     required this.onSampleAnswerChanged,
+    required this.onAddCriterion,
+    required this.onSuggestWithAi,
+    required this.onUpdateCriterion,
+    required this.onRemoveCriterion,
+    required this.onApproveRubric,
   });
 
   @override
   Widget build(BuildContext context) {
+    final List<RubricCriterion> criteria = question.rubricCriteria;
+    final bool hasCriteria = criteria.isNotEmpty;
+    final bool sumMatches =
+        (question.rubricCriteriaSum - question.points).abs() <= 0.01;
+    final bool canApprove =
+        hasCriteria &&
+        sumMatches &&
+        criteria.every(
+          (RubricCriterion c) => c.title.trim().isNotEmpty && c.maxMarks > 0,
+        );
+
+    final String statusLabel = !hasCriteria
+        ? 'MANUAL REVIEW'
+        : (question.rubricApproved
+              ? 'APPROVED · v${question.rubricVersion}'
+              : 'DRAFT · v${question.rubricVersion}');
+    final AppStatusTone statusTone = !hasCriteria
+        ? AppStatusTone.neutral
+        : (question.rubricApproved
+              ? AppStatusTone.success
+              : AppStatusTone.primary);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -1198,7 +1255,7 @@ class _EssayConfigEditor extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(
-                  'Essay responses show a multi-line text field to students and are marked for instructor review.',
+                  'Essay responses support AI Rubric grading (YES / PARTIAL / NO) with mandatory teacher review before grades publish.',
                   style: AppTypography.bodySm.copyWith(
                     color: AppColors.onSurface,
                   ),
@@ -1214,15 +1271,293 @@ class _EssayConfigEditor extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.xs),
         _SyncedTextField(
-          fieldKey: ValueKey<String>('${questionId}_essay_rubric'),
-          value: sampleAnswer,
+          fieldKey: ValueKey<String>('${question.questionId}_essay_rubric'),
+          value: question.sampleAnswer,
           hintText: 'Key points expected in student answer',
           minLines: 2,
           maxLines: 4,
           style: AppTypography.bodyMd,
           onChanged: onSampleAnswerChanged,
         ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // AI Essay Grading Rubric Builder Card
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.md),
+          decoration: BoxDecoration(
+            color: AppColors.surfaceElevated,
+            borderRadius: AppRadii.mdRadius,
+            border: Border.all(color: AppColors.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Row(
+                children: <Widget>[
+                  const Expanded(
+                    child: Text('Grading Rubric', style: AppTypography.titleMd),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  AppStatusBadge(label: statusLabel, tone: statusTone),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                hasCriteria
+                    ? 'Total criterion marks must equal ${formatQuizMarks(question.points)} pts. Tap Approve Rubric to lock criteria for AI grading.'
+                    : 'Add independent criteria (or ask AI to suggest criteria) to enable criterion-based AI Essay grading.',
+                style: AppTypography.bodySm,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.sm,
+                runSpacing: AppSpacing.xs,
+                children: <Widget>[
+                  ElevatedButton.icon(
+                    onPressed: isSuggestingRubric ? null : onSuggestWithAi,
+                    icon: isSuggestingRubric
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                AppColors.onPrimary,
+                              ),
+                            ),
+                          )
+                        : const Icon(Icons.auto_awesome, size: 16),
+                    label: Text(
+                      isSuggestingRubric
+                          ? 'Suggesting...'
+                          : 'Suggest Criteria with AI',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.onPrimary,
+                      disabledBackgroundColor: AppColors.primaryDisabled,
+                      disabledForegroundColor: AppColors.onPrimary,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      side: BorderSide.none,
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.mdRadius,
+                      ),
+                    ),
+                  ),
+                  ElevatedButton.icon(
+                    onPressed: onAddCriterion,
+                    icon: const Icon(Icons.add, size: 16),
+                    label: const Text('Add Criterion'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.secondaryButton,
+                      foregroundColor: AppColors.onSurface,
+                      elevation: 0,
+                      shadowColor: Colors.transparent,
+                      surfaceTintColor: Colors.transparent,
+                      side: BorderSide.none,
+                      minimumSize: const Size(0, 38),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.md,
+                        vertical: AppSpacing.xs,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: AppRadii.mdRadius,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (hasCriteria) ...<Widget>[
+                const SizedBox(height: AppSpacing.md),
+                ...List<Widget>.generate(criteria.length, (int idx) {
+                  final RubricCriterion criterion = criteria[idx];
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: AppRadii.mdRadius,
+                        border: Border.all(color: AppColors.outlineVariant),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Row(
+                            children: <Widget>[
+                              Expanded(
+                                child: Text(
+                                  'Criterion ${idx + 1}',
+                                  style: AppTypography.labelMd,
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => onRemoveCriterion(idx),
+                                icon: const Icon(Icons.delete_outline, size: 18),
+                                color: AppColors.error,
+                                tooltip: 'Remove criterion',
+                                visualDensity: VisualDensity.compact,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          _SyncedTextField(
+                            fieldKey: ValueKey<String>(
+                              '${question.questionId}_${criterion.criterionId}_title',
+                            ),
+                            value: criterion.title,
+                            hintText: 'Criterion title (e.g. SQL Explanation)',
+                            style: AppTypography.bodyMd,
+                            onChanged: (String v) =>
+                                onUpdateCriterion(idx, title: v),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          _SyncedTextField(
+                            fieldKey: ValueKey<String>(
+                              '${question.questionId}_${criterion.criterionId}_desc',
+                            ),
+                            value: criterion.description,
+                            hintText: 'Grading expectation (optional)',
+                            minLines: 1,
+                            maxLines: 2,
+                            style: AppTypography.bodySm,
+                            onChanged: (String v) =>
+                                onUpdateCriterion(idx, description: v),
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Row(
+                            children: <Widget>[
+                              const Expanded(
+                                child: Text(
+                                  'Max Marks',
+                                  style: AppTypography.bodySm,
+                                ),
+                              ),
+                              _CompactMarksStepButton(
+                                icon: Icons.remove,
+                                onTap: criterion.maxMarks > 0.5
+                                    ? () => onUpdateCriterion(
+                                        idx,
+                                        maxMarks:
+                                            ((criterion.maxMarks - 0.5) * 100)
+                                                .round() /
+                                            100,
+                                      )
+                                    : null,
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: AppSpacing.sm,
+                                ),
+                                child: Text(
+                                  '${formatQuizMarks(criterion.maxMarks)} pts',
+                                  style: AppTypography.labelLg.tabular,
+                                ),
+                              ),
+                              _CompactMarksStepButton(
+                                icon: Icons.add,
+                                onTap: () => onUpdateCriterion(
+                                  idx,
+                                  maxMarks:
+                                      ((criterion.maxMarks + 0.5) * 100)
+                                          .round() /
+                                      100,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: <Widget>[
+                    Expanded(
+                      child: Text(
+                        'Criteria Total: ${formatQuizMarks(question.rubricCriteriaSum)} / ${formatQuizMarks(question.points)} pts',
+                        style: AppTypography.labelMd.tabular.copyWith(
+                          color: sumMatches
+                              ? AppColors.onSuccessContainer
+                              : AppColors.error,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (!question.rubricApproved) ...<Widget>[
+                  const SizedBox(height: AppSpacing.sm),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: canApprove ? onApproveRubric : null,
+                      icon: const Icon(Icons.verified_outlined, size: 18),
+                      label: Text(
+                        'Approve Rubric (v${question.rubricVersion})',
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.successButton,
+                        foregroundColor: AppColors.onSecondary,
+                        disabledBackgroundColor: AppColors.secondaryButton,
+                        disabledForegroundColor: AppColors.onSurfaceVariant,
+                        elevation: 0,
+                        shadowColor: Colors.transparent,
+                        surfaceTintColor: Colors.transparent,
+                        side: BorderSide.none,
+                        minimumSize: const Size(0, 42),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: AppRadii.mdRadius,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ],
+          ),
+        ),
       ],
+    );
+  }
+}
+
+class _CompactMarksStepButton extends StatelessWidget {
+  final IconData icon;
+  final VoidCallback? onTap;
+
+  const _CompactMarksStepButton({required this.icon, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: AppRadii.smRadius,
+      child: Container(
+        width: 30,
+        height: 30,
+        decoration: BoxDecoration(
+          color: AppColors.secondaryButton,
+          borderRadius: AppRadii.smRadius,
+        ),
+        alignment: Alignment.center,
+        child: Icon(
+          icon,
+          size: 16,
+          color: onTap != null
+              ? AppColors.onSurface
+              : AppColors.onSurfaceVariant,
+        ),
+      ),
     );
   }
 }

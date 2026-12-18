@@ -10,6 +10,7 @@ import '../../../core/widgets/app_status_badge.dart';
 import '../../../core/widgets/state_feedback_views.dart';
 import '../../class_details/models/enrolled_student.dart';
 import '../../quiz/models/quiz.dart';
+import '../../quiz/models/ai_essay_evaluation.dart';
 import '../../quiz/models/quiz_submission.dart';
 import '../../quiz/viewmodels/submission_review_viewmodel.dart';
 import '../../teacher_classes/models/class_summary.dart';
@@ -953,17 +954,79 @@ class _QuizResultsPanel extends StatelessWidget {
                           Row(
                             children: <Widget>[
                               Expanded(
-                                child: Text(
-                                  sub.hasPendingManualReview
-                                      ? 'Essay answer pending review'
-                                      : '${sub.score}/${sub.totalQuestions} questions correct',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppTypography.bodySm.copyWith(
-                                    color: sub.hasPendingManualReview
-                                        ? AppColors.primary
-                                        : AppColors.onSurfaceVariant,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    Text(
+                                      sub.hasPendingManualReview
+                                          ? switch (viewModel
+                                                .primaryAiStatusForSubmission(
+                                                  sub.submissionId,
+                                                )) {
+                                              AiGradingJobStatus
+                                                  .awaitingTeacherApproval =>
+                                                'AI suggestion ready · Review',
+                                              AiGradingJobStatus.processing =>
+                                                'AI grading in progress...',
+                                              AiGradingJobStatus.pending =>
+                                                'Essay answer pending review · AI queued',
+                                              AiGradingJobStatus.requiresReview =>
+                                                viewModel
+                                                        .aiJobsForSubmission(
+                                                          sub.submissionId,
+                                                        )
+                                                        .any(
+                                                          (AiGradingJob j) =>
+                                                              j.errorCode ==
+                                                              'NO_APPROVED_RUBRIC',
+                                                        )
+                                                    ? 'Manual grading · No rubric attached'
+                                                    : 'AI unavailable · Manual review',
+                                              AiGradingJobStatus.failed =>
+                                                'AI unavailable · Manual review',
+                                              _ => 'Essay answer pending review',
+                                            }
+                                          : '${sub.score}/${sub.totalQuestions} questions correct',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: AppTypography.bodySm.copyWith(
+                                        color: sub.hasPendingManualReview
+                                            ? AppColors.primary
+                                            : AppColors.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    if (sub.hasPendingManualReview &&
+                                        viewModel.primaryAiStatusForSubmission(
+                                              sub.submissionId,
+                                            ) !=
+                                            null) ...<Widget>[
+                                      const SizedBox(height: 6),
+                                      AppStatusBadge(
+                                        label: viewModel
+                                            .primaryAiStatusForSubmission(
+                                              sub.submissionId,
+                                            )!
+                                            .teacherBadgeLabel,
+                                        tone: switch (viewModel
+                                            .primaryAiStatusForSubmission(
+                                              sub.submissionId,
+                                            )!) {
+                                          AiGradingJobStatus
+                                              .awaitingTeacherApproval =>
+                                            AppStatusTone.info,
+                                          AiGradingJobStatus.processing ||
+                                          AiGradingJobStatus.pending ||
+                                          AiGradingJobStatus.requiresReview =>
+                                            AppStatusTone.primary,
+                                          AiGradingJobStatus.failed ||
+                                          AiGradingJobStatus.rejected =>
+                                            AppStatusTone.error,
+                                          AiGradingJobStatus.approved =>
+                                            AppStatusTone.success,
+                                        },
+                                      ),
+                                    ],
+                                  ],
                                 ),
                               ),
                               const SizedBox(width: AppSpacing.sm),

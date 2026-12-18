@@ -161,3 +161,12 @@ All seven repository interfaces live in feature folders and have both **Firebase
 2. **P6 AI Feature Selection (`ML Kit QR / OCR` vs `Cloud AI Quiz Generator` vs Both)**: `09_qr_code_scanner` already specifies on-device ML Kit QR detection; decide whether `06_quiz_editor` also adds a Cloud AI draft-question helper (requires API proxy if backend key protection `P8` is enforced).
 3. **Spark Plan vs Blaze Plan for Cloud Functions (`class-track-13e3a`)**: Decide whether the university project remains on Spark (Firestore rules + compensating validation, documented as a limitation in `P8`/`M3`/`D3`) or upgrades to Blaze for server-side Cloud Functions validation.
 4. **`teacher` Role Sign-Up Restriction vs Open Sign-Up**: Decide whether self-service Sign Up continues allowing users to choose `Teacher` (`01_authentication/code.html` has both Student & Teacher cards, while `firestore.rules` locks `role` after creation).
+
+---
+
+## AI Essay Grading Architecture (`backend/ai-grading/` + Flutter Integration)
+
+- **State Management Alignment (Confirmed):** Following explicit human authorization, Flutter integration keeps the existing **`ChangeNotifier` + `Provider` (`provider: ^6.1.6`) + Repository + Constructor DI** architecture (`QuizEditorViewModel`, `LiveDashboardViewModel`, `SubmissionReviewViewModel`, and new `QuizResultViewModel`) rather than introducing Riverpod or mixing state-management libraries.
+- **Spark-Compatible Worker Pipeline:**
+  `Flutter App (Rubric Approval / Student Essay Submit) -> Cloud Firestore -> Local Node.js Worker (backend/ai-grading/, Firebase Admin SDK) -> LlmProvider Abstraction (GeminiLlmProvider via @google/genai) -> Strict Zod + Rubric ID Validation + YES/PARTIAL/NO Backend Math (100% / 50% / 0%) -> Cloud Firestore (ai_evaluations, ai_grading_jobs) -> Teacher Review & Override (TeacherSubmissionReviewScreen) -> Student Safe Views (QuizResultScreen)`.
+- **Security & Operational Boundaries:** AI evaluates **Essay** questions only; LLM API keys live exclusively in `backend/ai-grading/.env` (excluded from Git and Flutter); student answers are delimited inside `<untrusted_student_answer>` tags; workers claim jobs transactionally and never overwrite teacher-approved evaluations. Automatic background grading pauses while the local Node.js worker is offline and resumes safely on restart.

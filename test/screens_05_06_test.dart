@@ -7,10 +7,12 @@ import 'package:classtrack/core/theme/app_theme.dart';
 import 'package:classtrack/features/attendance/repositories/mock_attendance_repository.dart';
 import 'package:classtrack/features/authentication/models/auth_user.dart';
 import 'package:classtrack/features/quiz/models/quiz.dart';
+import 'package:classtrack/features/quiz/models/quiz_draft.dart';
 import 'package:classtrack/features/quiz/models/quiz_question.dart';
 import 'package:classtrack/features/quiz/repositories/mock_quiz_repository.dart';
 import 'package:classtrack/features/quiz/viewmodels/location_quiz_viewmodel.dart';
 import 'package:classtrack/features/quiz/views/location_quiz_screen.dart';
+import 'package:classtrack/features/quiz/views/quiz_editor_screen.dart';
 import 'package:classtrack/features/teacher_classes/models/class_summary.dart';
 import 'package:classtrack/features/teacher_classes/views/teacher_classes_home_screen.dart';
 import 'package:flutter/material.dart';
@@ -688,4 +690,81 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final Size viewport in const <Size>[Size(360, 800), Size(390, 844)]) {
+    testWidgets(
+      'Screen 06 builds, suggests AI criteria, requires explicit approval, and saves rubric at ${viewport.width.toInt()}x${viewport.height.toInt()}',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final ClassSummary cs402 = store.classes.first;
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: AppProviders.createForTesting(
+              store: store,
+              quizRepository: quizRepo,
+            ),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: QuizEditorScreen(
+                args: QuizEditorArgs(
+                  classSummary: cs402,
+                  initialDraft: QuizDraft.empty(
+                    title: 'AI Essay Rubric Quiz',
+                    initialQuestionCount: 1,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Enter title & Q1 as Essay
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'AI Essay Rubric Quiz',
+        );
+        await tester.ensureVisible(find.text('Essay'));
+        await tester.tap(find.text('Essay'));
+        await tester.pumpAndSettle();
+
+        await tester.enterText(
+          find.byType(TextFormField).at(1),
+          'Explain why ChangeNotifier works with Provider in ClassTrack.',
+        );
+        await tester.pumpAndSettle();
+
+        await tester.ensureVisible(find.text('Suggest Criteria with AI'));
+        await tester.tap(find.text('Suggest Criteria with AI'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('DRAFT · V1'), findsOneWidget);
+        expect(find.text('Approve Rubric (v1)'), findsOneWidget);
+
+        // Explicitly approve before saving
+        await tester.ensureVisible(find.text('Approve Rubric (v1)'));
+        await tester.tap(find.text('Approve Rubric (v1)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('APPROVED · V1'), findsOneWidget);
+        expect(find.text('Approve Rubric (v1)'), findsNothing);
+
+        await tester.ensureVisible(find.text('Save Quiz'));
+        await tester.tap(find.text('Save Quiz'));
+        await tester.pumpAndSettle();
+
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

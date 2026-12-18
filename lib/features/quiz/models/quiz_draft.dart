@@ -1,4 +1,5 @@
 import '../../teacher_classes/models/class_summary.dart';
+import 'essay_rubric.dart';
 import 'quiz.dart';
 import 'quiz_question.dart';
 
@@ -18,6 +19,12 @@ class QuizDraftQuestion {
   final double points;
   final String attachmentUrl;
   final String explanation;
+  final List<RubricCriterion> rubricCriteria;
+  final bool rubricApproved;
+  final int rubricVersion;
+  final int committedRubricVersion;
+  final String? sourceRubricId;
+  final RubricSource rubricSource;
 
   const QuizDraftQuestion({
     required this.questionId,
@@ -37,7 +44,20 @@ class QuizDraftQuestion {
     this.points = 1.0,
     this.attachmentUrl = '',
     this.explanation = '',
+    this.rubricCriteria = const <RubricCriterion>[],
+    this.rubricApproved = false,
+    this.rubricVersion = 1,
+    this.committedRubricVersion = 0,
+    this.sourceRubricId,
+    this.rubricSource = RubricSource.manual,
   });
+
+  double get rubricCriteriaSum => rubricCriteria.fold<double>(
+    0.0,
+    (double sum, RubricCriterion c) => sum + c.maxMarks,
+  );
+
+  bool get hasRubricConfigured => rubricCriteria.isNotEmpty;
 
   factory QuizDraftQuestion.empty(String questionId) {
     return QuizDraftQuestion(
@@ -106,6 +126,20 @@ class QuizDraftQuestion {
       points: question.points > 0 ? question.points : 1.0,
       attachmentUrl: question.attachmentUrl ?? '',
       explanation: question.explanation ?? '',
+      rubricCriteria: question.rubric != null
+          ? question.rubric!.criteria
+                .map((RubricCriterion c) => c.copyWith())
+                .toList()
+          : const <RubricCriterion>[],
+      rubricApproved:
+          question.rubric != null &&
+          question.rubric!.status == RubricStatus.approved,
+      rubricVersion:
+          question.rubric?.version ?? question.rubricVersion ?? 1,
+      committedRubricVersion:
+          question.rubric?.version ?? question.rubricVersion ?? 0,
+      sourceRubricId: question.rubric?.rubricId ?? question.rubricId,
+      rubricSource: question.rubric?.source ?? RubricSource.manual,
     );
   }
 
@@ -152,6 +186,21 @@ class QuizDraftQuestion {
         return null;
 
       case QuizQuestionType.essay:
+        if (rubricCriteria.isEmpty) {
+          return null;
+        }
+        if (rubricCriteria.any((RubricCriterion c) => c.title.trim().isEmpty)) {
+          return 'Enter a title for every rubric criterion in Q$displayNumber.';
+        }
+        if (rubricCriteria.any((RubricCriterion c) => c.maxMarks <= 0)) {
+          return 'Set marks greater than 0 for every criterion in Q$displayNumber.';
+        }
+        if ((rubricCriteriaSum - points).abs() > 0.01) {
+          return 'Rubric criterion marks (${formatQuizMarks(rubricCriteriaSum)}) must equal Q$displayNumber marks (${formatQuizMarks(points)}).';
+        }
+        if (!rubricApproved) {
+          return 'Review and explicitly approve the Essay Rubric for Q$displayNumber before saving.';
+        }
         return null;
 
       case QuizQuestionType.fillInTheBlank:
@@ -259,6 +308,12 @@ class QuizDraftQuestion {
     double? points,
     String? attachmentUrl,
     String? explanation,
+    List<RubricCriterion>? rubricCriteria,
+    bool? rubricApproved,
+    int? rubricVersion,
+    int? committedRubricVersion,
+    Object? sourceRubricId = _draftSentinel,
+    RubricSource? rubricSource,
   }) {
     return QuizDraftQuestion(
       questionId: questionId ?? this.questionId,
@@ -279,10 +334,26 @@ class QuizDraftQuestion {
       points: points ?? this.points,
       attachmentUrl: attachmentUrl ?? this.attachmentUrl,
       explanation: explanation ?? this.explanation,
+      rubricCriteria:
+          rubricCriteria ??
+          this.rubricCriteria.map((RubricCriterion c) => c.copyWith()).toList(),
+      rubricApproved: rubricApproved ?? this.rubricApproved,
+      rubricVersion: rubricVersion ?? this.rubricVersion,
+      committedRubricVersion:
+          committedRubricVersion ?? this.committedRubricVersion,
+      sourceRubricId: identical(sourceRubricId, _draftSentinel)
+          ? this.sourceRubricId
+          : sourceRubricId as String?,
+      rubricSource: rubricSource ?? this.rubricSource,
     );
   }
 
-  QuizQuestion toQuizQuestion(int order) {
+  QuizQuestion toQuizQuestion(
+    int order, {
+    String quizId = '',
+    String classId = '',
+    String teacherId = '',
+  }) {
     final List<String> finalOptions;
     final List<int> finalCorrect;
     switch (type) {
@@ -337,6 +408,51 @@ class QuizDraftQuestion {
               .toList()
         : const <QuizMatchingPair>[];
 
+    EssayRubric? resolvedRubric;
+    String? resolvedRubricId;
+    int? resolvedRubricVersion;
+    if (type == QuizQuestionType.essay &&
+        rubricCriteria.isNotEmpty &&
+        rubricApproved) {
+      final List<RubricCriterion> orderedCriteria =
+          List<RubricCriterion>.generate(rubricCriteria.length, (int i) {
+            final RubricCriterion raw = rubricCriteria[i];
+            final String id = raw.criterionId.trim().isNotEmpty
+                ? raw.criterionId.trim()
+                : 'criterion_${(i + 1).toString().padLeft(3, '0')}';
+            return RubricCriterion(
+              criterionId: id,
+              title: raw.title.trim(),
+              description: raw.description.trim(),
+              maxMarks: raw.maxMarks,
+              order: i,
+            );
+          });
+      resolvedRubricId =
+          (quizId.isNotEmpty)
+          ? EssayRubric.buildVersionedId(
+              quizId: quizId,
+              questionId: questionId,
+              version: rubricVersion,
+            )
+          : sourceRubricId;
+      resolvedRubricVersion = rubricVersion;
+      resolvedRubric = EssayRubric(
+        rubricId: resolvedRubricId ?? '',
+        quizId: quizId,
+        questionId: questionId,
+        classId: classId,
+        teacherId: teacherId,
+        version: rubricVersion,
+        maximumMarks: points,
+        modelAnswer: sampleAnswer.trim().isNotEmpty ? sampleAnswer.trim() : null,
+        criteria: orderedCriteria,
+        source: rubricSource,
+        status: RubricStatus.approved,
+        approvedBy: teacherId,
+      );
+    }
+
     return QuizQuestion(
       questionId: questionId,
       order: order,
@@ -362,9 +478,14 @@ class QuizDraftQuestion {
           ? attachmentUrl.trim()
           : null,
       explanation: explanation.trim().isNotEmpty ? explanation.trim() : null,
+      rubricId: resolvedRubricId,
+      rubricVersion: resolvedRubricVersion,
+      rubric: resolvedRubric,
     );
   }
 }
+
+const Object _draftSentinel = Object();
 
 /// Complete dynamic quiz draft passed to or returned from [QuizEditorScreen].
 class QuizDraft {

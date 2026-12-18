@@ -1,22 +1,68 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_status_badge.dart';
+import '../models/ai_essay_evaluation.dart';
 import '../models/quiz.dart';
 import '../models/quiz_question.dart';
 import '../models/quiz_submission.dart';
 import '../viewmodels/location_quiz_viewmodel.dart';
+import '../viewmodels/quiz_result_viewmodel.dart';
 
 /// Feature 12 — Adaptive Quiz Result & Per-Question Feedback Screen
 /// displaying dynamic marks, pass/fail or manual-review state, distance/time
 /// verification metadata, and question-by-question answers/explanations.
-class QuizResultScreen extends StatelessWidget {
+class QuizResultScreen extends StatefulWidget {
   final QuizResultArgs args;
 
   const QuizResultScreen({super.key, required this.args});
+
+  @override
+  State<QuizResultScreen> createState() => _QuizResultScreenState();
+}
+
+class _QuizResultScreenState extends State<QuizResultScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _tryReadViewModel()?.initialize(widget.args);
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant QuizResultScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.args.submission.submissionId !=
+            widget.args.submission.submissionId ||
+        oldWidget.args.isPreviewMode != widget.args.isPreviewMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _tryReadViewModel()?.initialize(widget.args);
+      });
+    }
+  }
+
+  QuizResultViewModel? _tryReadViewModel() {
+    try {
+      return context.read<QuizResultViewModel>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
+
+  QuizResultViewModel? _tryWatchViewModel(BuildContext context) {
+    try {
+      return context.watch<QuizResultViewModel>();
+    } on ProviderNotFoundException {
+      return null;
+    }
+  }
 
   String _formatSubmittedTime(DateTime dateTime) {
     final DateTime local = dateTime.toLocal();
@@ -28,12 +74,19 @@ class QuizResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final QuizSubmission submission = args.submission;
-    final Quiz quiz = args.quiz;
+    final QuizResultViewModel? resultVm = _tryWatchViewModel(context);
+    final QuizSubmission? vmSub = resultVm?.liveSubmission;
+    final QuizSubmission submission =
+        (vmSub != null &&
+            vmSub.submissionId == widget.args.submission.submissionId)
+        ? vmSub
+        : widget.args.submission;
+    final Quiz quiz = widget.args.quiz;
     final bool pendingReview = submission.hasPendingManualReview;
+    final AiGradingJobStatus? summaryAiStatus = resultVm?.summaryAiStatus;
 
     final String statusLabel;
-    if (args.isPreviewMode) {
+    if (widget.args.isPreviewMode) {
       statusLabel = submission.passed ? 'PREVIEW · PASSED' : 'PREVIEW · BELOW PASS';
     } else if (pendingReview) {
       statusLabel = 'PRESENT · PENDING REVIEW';
@@ -46,8 +99,8 @@ class QuizResultScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: AppColors.background,
       bottomNavigationBar: _StickyResultFooter(
-        isPreviewMode: args.isPreviewMode,
-        customReturnLabel: args.returnButtonLabel,
+        isPreviewMode: widget.args.isPreviewMode,
+        customReturnLabel: widget.args.returnButtonLabel,
         onReturnPressed: () => Navigator.of(context).pop(),
       ),
       body: SafeArea(
@@ -57,10 +110,10 @@ class QuizResultScreen extends StatelessWidget {
             _ResultHeader(
               studentName: submission.studentName,
               studentAcademicId: submission.studentAcademicId,
-              courseCode: args.classSummary.courseCode,
-              courseName: args.classSummary.courseName,
+              courseCode: widget.args.classSummary.courseCode,
+              courseName: widget.args.classSummary.courseName,
               quizTitle: quiz.title,
-              isPreviewMode: args.isPreviewMode,
+              isPreviewMode: widget.args.isPreviewMode,
             ),
             Expanded(
               child: ListView(
@@ -138,6 +191,39 @@ class QuizResultScreen extends StatelessWidget {
                                   color: AppColors.onSurfaceVariant,
                                 ),
                               ),
+                              if (pendingReview && !widget.args.isPreviewMode) ...<Widget>[
+                                const SizedBox(height: AppSpacing.sm),
+                                Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(AppSpacing.sm),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.primaryContainer,
+                                    borderRadius: AppRadii.mdRadius,
+                                    border: Border.all(
+                                      color: AppColors.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: <Widget>[
+                                      const Icon(
+                                        Icons.hourglass_top_rounded,
+                                        size: 16,
+                                        color: AppColors.primary,
+                                      ),
+                                      const SizedBox(width: AppSpacing.xs),
+                                      Expanded(
+                                        child: Text(
+                                          summaryAiStatus?.studentStatusLabel ??
+                                              'Pending teacher approval · Final essay grade appears once approved.',
+                                          style: AppTypography.bodySm.copyWith(
+                                            color: AppColors.onPrimaryContainer,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),
@@ -160,10 +246,10 @@ class QuizResultScreen extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      args.isPreviewMode
+                                      widget.args.isPreviewMode
                                           ? 'Preview Mode'
-                                          : (args.distanceMeters != null
-                                                ? '${args.distanceMeters!.round()}m away'
+                                          : (widget.args.distanceMeters != null
+                                                ? '${widget.args.distanceMeters!.round()}m away'
                                                 : 'Verified'),
                                       style: AppTypography.labelLg.tabular,
                                     ),
@@ -208,7 +294,7 @@ class QuizResultScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: AppSpacing.sm),
 
-                  if (args.questions.isEmpty)
+                  if (widget.args.questions.isEmpty)
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(AppSpacing.md),
@@ -223,22 +309,28 @@ class QuizResultScreen extends StatelessWidget {
                       ),
                     )
                   else
-                    ...List<Widget>.generate(args.questions.length, (int index) {
-                    final QuizQuestion question = args.questions[index];
-                    final QuizQuestionAnswer? answer = submission
-                        .answerForQuestion(
-                          question.questionId,
-                          fallbackIndex: index,
-                        );
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: _QuestionReviewCard(
-                        index: index,
-                        question: question,
-                        answer: answer,
-                      ),
-                    );
-                  }),
+                    ...List<Widget>.generate(widget.args.questions.length, (
+                      int index,
+                    ) {
+                      final QuizQuestion question =
+                          widget.args.questions[index];
+                      final QuizQuestionAnswer? answer = submission
+                          .answerForQuestion(
+                            question.questionId,
+                            fallbackIndex: index,
+                          );
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: _QuestionReviewCard(
+                          index: index,
+                          question: question,
+                          answer: answer,
+                          isPreviewMode: widget.args.isPreviewMode,
+                          aiJobStatus:
+                              resultVm?.aiJobFor(question.questionId)?.status,
+                        ),
+                      );
+                    }),
                 ],
               ),
             ),
@@ -319,11 +411,15 @@ class _QuestionReviewCard extends StatelessWidget {
   final int index;
   final QuizQuestion question;
   final QuizQuestionAnswer? answer;
+  final bool isPreviewMode;
+  final AiGradingJobStatus? aiJobStatus;
 
   const _QuestionReviewCard({
     required this.index,
     required this.question,
     required this.answer,
+    this.isPreviewMode = false,
+    this.aiJobStatus,
   });
 
   @override
@@ -331,14 +427,22 @@ class _QuestionReviewCard extends StatelessWidget {
     final bool pendingReview = answer != null
         ? answer!.requiresManualReview
         : question.type == QuizQuestionType.essay;
-    final bool isCorrect = answer?.isCorrect == true;
+    final bool isCorrect = !pendingReview && answer?.isCorrect == true;
+    final bool isPartiallyCorrect =
+        !pendingReview && answer?.isPartiallyCorrect == true;
 
     final IconData statusIcon = pendingReview
         ? Icons.hourglass_top_rounded
-        : (isCorrect ? Icons.check_circle_rounded : Icons.cancel_rounded);
+        : (isCorrect
+              ? Icons.check_circle_rounded
+              : (isPartiallyCorrect
+                    ? Icons.adjust_rounded
+                    : Icons.cancel_rounded));
     final Color statusColor = pendingReview
         ? AppColors.primary
-        : (isCorrect ? AppColors.onSuccessContainer : AppColors.error);
+        : (isCorrect
+              ? AppColors.onSuccessContainer
+              : (isPartiallyCorrect ? AppColors.info : AppColors.error));
 
     final String studentAnswerText =
         answer?.describeStudentAnswer(question) ?? 'No answer recorded';
@@ -403,6 +507,7 @@ class _QuestionReviewCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(studentAnswerText, style: AppTypography.bodyMd),
                 if (pendingReview &&
+                    isPreviewMode &&
                     question.sampleAnswer?.trim().isNotEmpty == true) ...<Widget>[
                   const SizedBox(height: AppSpacing.xs),
                   Text(
@@ -411,10 +516,31 @@ class _QuestionReviewCard extends StatelessWidget {
                       color: AppColors.onSecondaryContainer,
                     ),
                   ),
-                ] else if (!pendingReview && !isCorrect) ...<Widget>[
+                ] else if (pendingReview && !isPreviewMode) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    aiJobStatus?.studentStatusLabel ??
+                        'Pending teacher approval',
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ] else if (!pendingReview &&
+                    !isCorrect &&
+                    question.type != QuizQuestionType.essay) ...<Widget>[
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Correct Answer: ${question.describeCorrectAnswer()}',
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.onSuccessContainer,
+                    ),
+                  ),
+                ] else if (!pendingReview &&
+                    question.type == QuizQuestionType.essay &&
+                    question.sampleAnswer?.trim().isNotEmpty == true) ...<Widget>[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Model Answer: ${question.sampleAnswer!.trim()}',
                     style: AppTypography.bodySm.copyWith(
                       color: AppColors.onSuccessContainer,
                     ),
@@ -423,6 +549,119 @@ class _QuestionReviewCard extends StatelessWidget {
               ],
             ),
           ),
+
+          if (!pendingReview &&
+              answer?.teacherFeedback?.trim().isNotEmpty == true) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.sm),
+              decoration: BoxDecoration(
+                color: AppColors.infoContainer,
+                borderRadius: AppRadii.mdRadius,
+                border: Border.all(color: AppColors.outlineVariant),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'Instructor-Approved Feedback',
+                    style: AppTypography.labelSm.copyWith(
+                      color: AppColors.onInfoContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    answer!.teacherFeedback!.trim(),
+                    style: AppTypography.bodySm,
+                  ),
+                ],
+              ),
+            ),
+          ],
+
+          if (!pendingReview &&
+              answer != null &&
+              answer!.approvedCriteriaFeedback.isNotEmpty) ...<Widget>[
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              'Approved Rubric Breakdown',
+              style: AppTypography.labelSm.copyWith(
+                color: AppColors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 4),
+            ...answer!.approvedCriteriaFeedback.map((
+              AiCriterionEvaluation criterion,
+            ) {
+              final AiCriterionResult eff = criterion.effectiveResult;
+              final AppStatusTone tone = switch (eff) {
+                AiCriterionResult.yes => AppStatusTone.success,
+                AiCriterionResult.partial => AppStatusTone.primary,
+                AiCriterionResult.no => AppStatusTone.error,
+              };
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 6),
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceElevated,
+                  borderRadius: AppRadii.mdRadius,
+                  border: Border.all(color: AppColors.outlineVariant),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Row(
+                      children: <Widget>[
+                        Expanded(
+                          child: Text(
+                            criterion.title,
+                            style: AppTypography.labelLg,
+                          ),
+                        ),
+                        const SizedBox(width: AppSpacing.xs),
+                        AppStatusBadge(label: eff.displayLabel, tone: tone),
+                        const SizedBox(width: AppSpacing.xs),
+                        Text(
+                          '${formatQuizMarks(criterion.finalAwardMarks)}/${formatQuizMarks(criterion.maxMarks)}',
+                          style: AppTypography.labelMd.tabular.copyWith(
+                            color: AppColors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (criterion.explanation.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        criterion.explanation.trim(),
+                        style: AppTypography.bodySm,
+                      ),
+                    ],
+                    if (criterion.evidence.trim().isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Evidence: "${criterion.evidence.trim()}"',
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.onInfoContainer,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
+                    ],
+                    if (criterion.missingConcepts.isNotEmpty) ...<Widget>[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Missing: ${criterion.missingConcepts.join(', ')}',
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            }),
+          ],
 
           if (question.explanation?.trim().isNotEmpty == true) ...<Widget>[
             const SizedBox(height: AppSpacing.xs),

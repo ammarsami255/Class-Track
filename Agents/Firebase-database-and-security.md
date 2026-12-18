@@ -150,3 +150,19 @@ The deployed `firestore.rules` protects all 8 top-level collections plus the `qu
 | **4. Self-Selected Role on Signup** | Signup allows creating `users/{uid}` with `'teacher'` or `'student'` (immutable afterward). | A student could register a second account with `'teacher'` role. | **`PROPOSED`:** Restrict teacher signup via institutional domain allowlist/verification code or Custom Auth Claims / admin provisioning. |
 | **5. Insecure Local Storage** | No `flutter_secure_storage` package configured if local tokens/sensitive state are cached outside Firebase Auth SDK. | Assignment `P8` specifically tests awareness of insecure storage (`SharedPreferences` vs secure keystore). | Keep auth tokens inside Firebase Auth SDK; use `flutter_secure_storage` for any sensitive cached values. |
 | **6. Exposed API Keys & Network Security** | `lib/firebase_options.dart` contains public Firebase Web/Mobile config keys (normal for Firebase, but **GCP API key HTTP/Android/iOS restrictions not yet verified**). HTTPS is used for Firebase; Android cleartext/certificate posture unverified. | `P8` / `Task No.02` (`Q15`): exposed keys & insecure network traffic. | Verify GCP Console API key restrictions (Android SHA-1 + package, iOS bundle, HTTP referrers); ensure `usesCleartextTraffic` remains disabled in Android release config; never place Cloud AI secret keys inside Flutter Dart code (always proxy via backend). |
+
+---
+
+## 7. AI Essay Grading Collections, Spark Worker & Security Rules (`AIGR-01`)
+
+### Additional Firestore Collections (`firestore.rules` Deployed on `class-track-13e3a`)
+
+| Collection | Document ID Format | Client Access Summary | Backend / Worker Role |
+|---|---|---|---|
+| `essay_rubrics` | `{questionId}_v{version}` | **Teacher only** (`read`, immutable `create`, status-only `archive` update); students `false`. | Holds versioned teacher-approved Essay criteria & optional `modelAnswer` kept fixed while grading that rubric version. |
+| `rubric_suggestion_requests` | Random auto-ID | **Teacher only** (`read` own requests, `create` `pending`); `update`/`delete` `false`. | Spark-safe request queue polled by `backend/ai-grading/` to return `suggestedCriteria` without auto-publishing to `essay_rubrics`. |
+| `ai_grading_jobs` | `{submissionId}_{questionId}` | **Student**: read-only own job (`get`/`list` status only). **Teacher**: `read`, `create`, and retry/reset updates. | Claims `pending` Essay jobs atomically via Firestore transaction, tracks bounded retries (`attempts`/`maxAttempts`), and recovers stale `processing` locks. |
+| `ai_evaluations` | `{submissionId}_{questionId}` | **Client `create`/`delete`: `false`**. **Teacher**: read & approve/modify/reject (`teacherApprovalStatus`, `evaluations`, `finalMarks`, `approvedBy`, `approvedAt`, `teacherFeedbackNote`). **Student**: read **only when `teacherApprovalStatus == 'approved'`**. | Written exclusively by local Node.js Worker (Firebase Admin SDK) after Zod + criterion-ID validation and backend `YES (100%)` / `PARTIAL (50%)` / `NO (0%)` scoring. |
+
+Existing `quiz_submissions/{sessionId}_{studentId}` documents optionally store `approvedCriteriaFeedback`, `teacherFeedback`, and `approvedBy` inside approved Essay `questionAnswers` items while preserving 100% compatibility with MCQ, True/False, Short Answer, Fill-in-Blanks, Matching, and manual `Right` / `False` Essay grading.
+

@@ -389,5 +389,178 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // -------------------------------------------------------------------------
+    // essay_rubrics/{rubricId}
+    // Immutable versioned grading rubrics explicitly approved by the teacher.
+    // Students cannot read model answers or modify rubric approval status.
+    // -------------------------------------------------------------------------
+    match /essay_rubrics/{rubricId} {
+      allow get: if isTeacher() && (
+        resource == null
+        || resource.data.teacherId == request.auth.uid
+        || isClassTeacher(resource.data.classId)
+      );
+
+      allow list: if isTeacher() && (
+        resource.data.teacherId == request.auth.uid
+        || isClassTeacher(resource.data.classId)
+      );
+
+      allow create: if isTeacher()
+        && request.resource.data.rubricId == rubricId
+        && request.resource.data.teacherId == request.auth.uid
+        && request.resource.data.approvedBy == request.auth.uid
+        && isClassTeacher(request.resource.data.classId)
+        && request.resource.data.quizId is string
+        && request.resource.data.questionId is string
+        && request.resource.data.version is int
+        && request.resource.data.version >= 1
+        && request.resource.data.maximumMarks is number
+        && request.resource.data.maximumMarks > 0
+        && request.resource.data.criteria is list
+        && request.resource.data.criteria.size() >= 1
+        && request.resource.data.criteria.size() <= 20
+        && request.resource.data.status == 'approved'
+        && request.resource.data.approvedAt == request.time
+        && request.resource.data.createdAt == request.time
+        && !exists(/databases/$(database)/documents/essay_rubrics/$(rubricId));
+
+      allow update: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && isClassTeacher(resource.data.classId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['approved', 'archived'];
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // rubric_suggestion_requests/{requestId}
+    // Spark-safe bridge for AI-assisted criterion suggestions. Teachers submit
+    // prompt requests; only trusted Node.js Admin SDK writes suggestedCriteria.
+    // -------------------------------------------------------------------------
+    match /rubric_suggestion_requests/{requestId} {
+      allow get: if isTeacher() && (
+        resource == null
+        || resource.data.teacherId == request.auth.uid
+      );
+
+      allow list: if isTeacher() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isTeacher()
+        && request.resource.data.requestId == requestId
+        && request.resource.data.teacherId == request.auth.uid
+        && isClassTeacher(request.resource.data.classId)
+        && request.resource.data.questionId is string
+        && request.resource.data.questionPrompt is string
+        && request.resource.data.questionPrompt.size() >= 3
+        && request.resource.data.questionPrompt.size() <= 4000
+        && request.resource.data.maximumMarks is number
+        && request.resource.data.maximumMarks > 0
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && !('suggestedCriteria' in request.resource.data);
+
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // ai_grading_jobs/{jobId}
+    // Managed by trusted Node.js Firebase Admin worker. Students can read their
+    // own job status via queries but can NEVER create, modify, or delete jobs.
+    // Class teachers may enqueue/reset non-approved jobs for re-evaluation.
+    // -------------------------------------------------------------------------
+    match /ai_grading_jobs/{jobId} {
+      allow get: if isSignedIn() && (
+        (resource == null && (isTeacher() || endsWithOwnUidSuffix(jobId)))
+        || (resource != null && (
+          resource.data.teacherId == request.auth.uid
+          || isClassTeacher(resource.data.classId)
+          || resource.data.studentId == request.auth.uid
+        ))
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid
+        || resource.data.studentId == request.auth.uid
+      );
+
+      allow create: if isTeacher()
+        && request.resource.data.jobId == jobId
+        && request.resource.data.teacherId == request.auth.uid
+        && isClassTeacher(request.resource.data.classId)
+        && request.resource.data.status == 'pending'
+        && request.resource.data.attempts == 0
+        && request.resource.data.createdAt == request.time;
+
+      allow update: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && isClassTeacher(resource.data.classId)
+        && resource.data.status != 'approved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'status',
+          'errorMessage',
+          'errorCode',
+          'updatedAt'
+        ])
+        && request.resource.data.status in ['pending', 'approved', 'rejected'];
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // ai_evaluations/{evaluationId}
+    // Created ONLY by trusted Node.js Firebase Admin worker.
+    // Teachers review/override and approve/reject. Students can read an
+    // evaluation ONLY after teacherApprovalStatus == 'approved'.
+    // -------------------------------------------------------------------------
+    match /ai_evaluations/{evaluationId} {
+      allow get: if isSignedIn() && (
+        (resource == null && isTeacher())
+        || (resource != null && (
+          resource.data.teacherId == request.auth.uid
+          || isClassTeacher(resource.data.classId)
+          || (
+            resource.data.studentId == request.auth.uid
+            && resource.data.teacherApprovalStatus == 'approved'
+          )
+        ))
+      );
+
+      allow list: if isSignedIn() && (
+        resource.data.teacherId == request.auth.uid
+        || (
+          resource.data.studentId == request.auth.uid
+          && resource.data.teacherApprovalStatus == 'approved'
+        )
+      );
+
+      allow create: if false;
+
+      allow update: if isTeacher()
+        && resource.data.teacherId == request.auth.uid
+        && isClassTeacher(resource.data.classId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'evaluations',
+          'teacherApprovalStatus',
+          'approvedBy',
+          'approvedAt',
+          'finalMarks',
+          'teacherFeedbackNote'
+        ])
+        && request.resource.data.teacherApprovalStatus in ['approved', 'rejected']
+        && (
+          request.resource.data.teacherApprovalStatus != 'approved'
+          || (
+            request.resource.data.approvedBy == request.auth.uid
+            && request.resource.data.finalMarks is number
+            && request.resource.data.finalMarks >= 0
+            && request.resource.data.finalMarks <= resource.data.maximumMarks
+          )
+        );
+
+      allow delete: if false;
+    }
   }
 }

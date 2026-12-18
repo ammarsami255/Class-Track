@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../teacher_classes/models/class_summary.dart';
+import '../models/essay_rubric.dart';
 import '../models/quiz.dart';
 import '../models/quiz_draft.dart';
 import '../models/quiz_question.dart';
@@ -31,8 +32,10 @@ class QuizEditorViewModel extends ChangeNotifier {
   ];
   int _activeQuestionIndex = 0;
   bool _isSaving = false;
+  bool _isSuggestingRubric = false;
   String? _errorMessage;
   int _idSeed = 1;
+  bool _isDisposed = false;
 
   ClassSummary? get classSummary => _classSummary;
   String get quizId => _quizId;
@@ -49,6 +52,7 @@ class QuizEditorViewModel extends ChangeNotifier {
       _activeQuestionIndex.clamp(0, _questions.length - 1);
   QuizDraftQuestion get activeQuestion => _questions[activeQuestionIndex];
   bool get isSaving => _isSaving;
+  bool get isSuggestingRubric => _isSuggestingRubric;
   String? get errorMessage => _errorMessage;
 
   double get totalMarks => _questions.fold<double>(
@@ -114,8 +118,43 @@ class QuizEditorViewModel extends ChangeNotifier {
     _idSeed = _questions.length + 1;
     _activeQuestionIndex = 0;
     _isSaving = false;
+    _isSuggestingRubric = false;
     _errorMessage = null;
     notifyListeners();
+    _hydrateMissingRubrics();
+  }
+
+  Future<void> _hydrateMissingRubrics() async {
+    for (int i = 0; i < _questions.length; i++) {
+      final QuizDraftQuestion q = _questions[i];
+      if (q.type == QuizQuestionType.essay &&
+          q.sourceRubricId != null &&
+          q.sourceRubricId!.isNotEmpty &&
+          q.rubricCriteria.isEmpty) {
+        try {
+          final EssayRubric? loaded = await _quizRepository.getEssayRubric(
+            q.sourceRubricId!,
+          );
+          if (_isDisposed || loaded == null) continue;
+          final int currentIdx = _questions.indexWhere(
+            (QuizDraftQuestion item) => item.questionId == q.questionId,
+          );
+          if (currentIdx == -1) continue;
+          _questions[currentIdx] = _questions[currentIdx].copyWith(
+            rubricCriteria: loaded.criteria,
+            rubricApproved: loaded.status == RubricStatus.approved,
+            rubricVersion: loaded.version,
+            committedRubricVersion: loaded.version,
+            sourceRubricId: loaded.rubricId,
+            rubricSource: loaded.source,
+            sampleAnswer: loaded.modelAnswer ?? q.sampleAnswer,
+          );
+          if (!_isDisposed) notifyListeners();
+        } catch (_) {
+          // Keep editing usable even if rubric doc fetch fails offline.
+        }
+      }
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -270,7 +309,14 @@ class QuizEditorViewModel extends ChangeNotifier {
   void setQuestionPoints(int index, double points) {
     if (index < 0 || index >= _questions.length) return;
     if (points <= 0) return;
-    _questions[index] = _questions[index].copyWith(points: points);
+    final QuizDraftQuestion q = _questions[index];
+    final bool hasRubric =
+        q.type == QuizQuestionType.essay && q.rubricCriteria.isNotEmpty;
+    _questions[index] = q.copyWith(
+      points: points,
+      rubricApproved: hasRubric ? false : q.rubricApproved,
+      rubricVersion: hasRubric ? _nextEditableRubricVersion(q) : q.rubricVersion,
+    );
     _errorMessage = null;
     notifyListeners();
   }
@@ -457,9 +503,211 @@ class QuizEditorViewModel extends ChangeNotifier {
 
   void updateSampleAnswer(int questionIndex, String value) {
     if (questionIndex < 0 || questionIndex >= _questions.length) return;
-    _questions[questionIndex] = _questions[questionIndex].copyWith(
+    final QuizDraftQuestion q = _questions[questionIndex];
+    final bool hasRubric =
+        q.type == QuizQuestionType.essay && q.rubricCriteria.isNotEmpty;
+    _questions[questionIndex] = q.copyWith(
       sampleAnswer: value,
+      rubricApproved: hasRubric ? false : q.rubricApproved,
+      rubricVersion: hasRubric ? _nextEditableRubricVersion(q) : q.rubricVersion,
     );
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  // --- Essay Rubric Management ---
+
+  int _nextEditableRubricVersion(QuizDraftQuestion q) {
+    if (q.committedRubricVersion > 0 &&
+        q.rubricVersion <= q.committedRubricVersion) {
+      return q.committedRubricVersion + 1;
+    }
+    return q.rubricVersion;
+  }
+
+  String _allocateCriterionId(List<RubricCriterion> existing) {
+    int num = existing.length + 1;
+    final Set<String> used = existing
+        .map((RubricCriterion c) => c.criterionId)
+        .toSet();
+    while (used.contains('criterion_${num.toString().padLeft(3, '0')}')) {
+      num++;
+    }
+    return 'criterion_${num.toString().padLeft(3, '0')}';
+  }
+
+  void addRubricCriterion(int questionIndex) {
+    if (questionIndex < 0 || questionIndex >= _questions.length) return;
+    final QuizDraftQuestion q = _questions[questionIndex];
+    if (q.type != QuizQuestionType.essay) return;
+    if (q.rubricCriteria.length >= 20) return;
+
+    final double remaining = q.points - q.rubricCriteriaSum;
+    final double defaultMarks = remaining >= 0.5
+        ? ((remaining * 2).round() / 2)
+        : 1.0;
+
+    final List<RubricCriterion> updated = <RubricCriterion>[
+      ...q.rubricCriteria,
+      RubricCriterion(
+        criterionId: _allocateCriterionId(q.rubricCriteria),
+        title: '',
+        description: '',
+        maxMarks: defaultMarks,
+        order: q.rubricCriteria.length,
+      ),
+    ];
+
+    _questions[questionIndex] = q.copyWith(
+      rubricCriteria: updated,
+      rubricApproved: false,
+      rubricVersion: _nextEditableRubricVersion(q),
+    );
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  void updateRubricCriterion(
+    int questionIndex,
+    int criterionIndex, {
+    String? title,
+    String? description,
+    double? maxMarks,
+  }) {
+    if (questionIndex < 0 || questionIndex >= _questions.length) return;
+    final QuizDraftQuestion q = _questions[questionIndex];
+    if (criterionIndex < 0 || criterionIndex >= q.rubricCriteria.length) return;
+    if (maxMarks != null && maxMarks <= 0) return;
+
+    final List<RubricCriterion> next = q.rubricCriteria
+        .map((RubricCriterion c) => c.copyWith())
+        .toList();
+    next[criterionIndex] = next[criterionIndex].copyWith(
+      title: title,
+      description: description,
+      maxMarks: maxMarks,
+    );
+
+    _questions[questionIndex] = q.copyWith(
+      rubricCriteria: next,
+      rubricApproved: false,
+      rubricVersion: _nextEditableRubricVersion(q),
+    );
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  void removeRubricCriterion(int questionIndex, int criterionIndex) {
+    if (questionIndex < 0 || questionIndex >= _questions.length) return;
+    final QuizDraftQuestion q = _questions[questionIndex];
+    if (criterionIndex < 0 || criterionIndex >= q.rubricCriteria.length) return;
+
+    final List<RubricCriterion> next = q.rubricCriteria
+        .map((RubricCriterion c) => c.copyWith())
+        .toList()
+      ..removeAt(criterionIndex);
+    final List<RubricCriterion> reindexed = List<RubricCriterion>.generate(
+      next.length,
+      (int i) => next[i].copyWith(order: i),
+    );
+
+    _questions[questionIndex] = q.copyWith(
+      rubricCriteria: reindexed,
+      rubricApproved: false,
+      rubricVersion: _nextEditableRubricVersion(q),
+    );
+    _errorMessage = null;
+    notifyListeners();
+  }
+
+  Future<void> suggestRubricWithAi(int questionIndex) async {
+    final ClassSummary? summary = _classSummary;
+    if (summary == null || _isSuggestingRubric) return;
+    if (questionIndex < 0 || questionIndex >= _questions.length) return;
+    final QuizDraftQuestion q = _questions[questionIndex];
+    if (q.type != QuizQuestionType.essay) return;
+
+    if (q.prompt.trim().isEmpty) {
+      _errorMessage =
+          'Enter the essay question prompt for Q${questionIndex + 1} before requesting AI criteria.';
+      notifyListeners();
+      return;
+    }
+
+    _isSuggestingRubric = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    final String rawTitle = q.title.trim();
+    final String rawPrompt = q.prompt.trim();
+    final String combinedPrompt = (rawTitle.isNotEmpty && rawPrompt != rawTitle)
+        ? '$rawTitle\n$rawPrompt'
+        : rawPrompt;
+
+    try {
+      final List<RubricCriterion> suggested = await _quizRepository
+          .suggestRubricCriteria(
+            classId: summary.id,
+            teacherId: summary.teacherId,
+            questionId: q.questionId,
+            questionPrompt: combinedPrompt,
+            maximumMarks: q.points,
+            modelAnswer: q.sampleAnswer,
+          );
+      if (_isDisposed) return;
+
+      final int currentIdx = _questions.indexWhere(
+        (QuizDraftQuestion item) => item.questionId == q.questionId,
+      );
+      if (currentIdx != -1 && suggested.isNotEmpty) {
+        final QuizDraftQuestion current = _questions[currentIdx];
+        // Explicitly NOT auto-approved: teacher must review & tap Approve Rubric.
+        _questions[currentIdx] = current.copyWith(
+          rubricCriteria: suggested,
+          rubricApproved: false,
+          rubricVersion: _nextEditableRubricVersion(current),
+          rubricSource: RubricSource.aiSuggestedEdited,
+        );
+      }
+    } catch (error) {
+      if (_isDisposed) return;
+      final String msg = error.toString().replaceFirst('Bad state: ', '').trim();
+      _errorMessage = msg.isNotEmpty
+          ? msg
+          : 'Unable to suggest rubric criteria right now. You can add criteria manually.';
+    } finally {
+      if (!_isDisposed) {
+        _isSuggestingRubric = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  void approveRubric(int questionIndex) {
+    if (questionIndex < 0 || questionIndex >= _questions.length) return;
+    final QuizDraftQuestion q = _questions[questionIndex];
+    if (q.type != QuizQuestionType.essay || q.rubricCriteria.isEmpty) return;
+
+    if (q.rubricCriteria.any((RubricCriterion c) => c.title.trim().isEmpty)) {
+      _errorMessage =
+          'Fill in a title for every rubric criterion in Q${questionIndex + 1} before approving.';
+      notifyListeners();
+      return;
+    }
+    if (q.rubricCriteria.any((RubricCriterion c) => c.maxMarks <= 0)) {
+      _errorMessage =
+          'Every criterion must have positive marks before approving Q${questionIndex + 1}.';
+      notifyListeners();
+      return;
+    }
+    if ((q.rubricCriteriaSum - q.points).abs() > 0.01) {
+      _errorMessage =
+          'Adjust criterion marks (${formatQuizMarks(q.rubricCriteriaSum)}) to equal Q${questionIndex + 1} total marks (${formatQuizMarks(q.points)}) before approving.';
+      notifyListeners();
+      return;
+    }
+
+    _questions[questionIndex] = q.copyWith(rubricApproved: true);
     _errorMessage = null;
     notifyListeners();
   }
@@ -577,7 +825,12 @@ class QuizEditorViewModel extends ChangeNotifier {
     try {
       final List<QuizQuestion> convertedQuestions = List<QuizQuestion>.generate(
         _questions.length,
-        (int i) => _questions[i].toQuizQuestion(i),
+        (int i) => _questions[i].toQuizQuestion(
+          i,
+          quizId: _quizId,
+          classId: summary.id,
+          teacherId: summary.teacherId,
+        ),
       );
       final Quiz savedQuiz = await _quizRepository.createQuizWithQuestions(
         quiz: Quiz(
@@ -596,23 +849,68 @@ class QuizEditorViewModel extends ChangeNotifier {
         ),
         questions: convertedQuestions,
       );
+      if (_isDisposed) return null;
       _quizId = savedQuiz.quizId;
+      final List<QuizQuestion> persistedQuestions = await _quizRepository
+          .fetchQuizQuestions(savedQuiz.quizId);
+      final List<QuizQuestion> effectiveQuestions =
+          persistedQuestions.length == convertedQuestions.length
+          ? List<QuizQuestion>.generate(convertedQuestions.length, (int i) {
+              final QuizQuestion fetched = persistedQuestions[i];
+              final QuizQuestion local = convertedQuestions[i];
+              return QuizQuestion(
+                questionId: fetched.questionId,
+                order: fetched.order,
+                title: fetched.title,
+                prompt: fetched.prompt,
+                type: fetched.type,
+                options: fetched.options,
+                allowMultipleAnswers: fetched.allowMultipleAnswers,
+                correctOptionIndices: fetched.correctOptionIndices,
+                acceptedAnswers: fetched.acceptedAnswers,
+                caseSensitive: fetched.caseSensitive,
+                sampleAnswer: fetched.sampleAnswer,
+                matchingPairs: fetched.matchingPairs,
+                points: fetched.points,
+                attachmentUrl: fetched.attachmentUrl,
+                explanation: fetched.explanation,
+                rubricId: fetched.rubricId ?? local.rubricId,
+                rubricVersion: fetched.rubricVersion ?? local.rubricVersion,
+                rubric: local.rubric,
+              );
+            })
+          : convertedQuestions;
+
       final QuizDraft draft = QuizDraft.fromSaved(
         quiz: savedQuiz,
-        questions: convertedQuestions,
+        questions: effectiveQuestions,
       );
+      _questions = draft.questions
+          .map((QuizDraftQuestion q) => q.copyWith())
+          .toList();
       _isSaving = false;
       notifyListeners();
       return QuizEditorResult(
         quiz: savedQuiz,
-        questions: convertedQuestions,
+        questions: effectiveQuestions,
         draft: draft,
       );
-    } catch (_) {
-      _errorMessage = 'Unable to save quiz right now. Check connection and retry.';
-      _isSaving = false;
-      notifyListeners();
+    } catch (error) {
+      if (!_isDisposed) {
+        final String msg = error.toString().toLowerCase();
+        _errorMessage = msg.contains('permission-denied')
+            ? 'Permission denied while saving quiz or rubric.'
+            : 'Unable to save quiz right now. Check connection and retry.';
+        _isSaving = false;
+        notifyListeners();
+      }
       return null;
     }
+  }
+
+  @override
+  void dispose() {
+    _isDisposed = true;
+    super.dispose();
   }
 }

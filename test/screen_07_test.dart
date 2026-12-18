@@ -9,6 +9,8 @@ import 'package:classtrack/features/attendance/viewmodels/live_dashboard_viewmod
 import 'package:classtrack/features/attendance/views/live_attendance_dashboard_screen.dart';
 import 'package:classtrack/features/authentication/models/auth_user.dart';
 import 'package:classtrack/features/class_details/views/class_details_screen.dart';
+import 'package:classtrack/features/quiz/models/ai_essay_evaluation.dart';
+import 'package:classtrack/features/quiz/models/essay_rubric.dart';
 import 'package:classtrack/features/quiz/models/quiz.dart';
 import 'package:classtrack/features/quiz/models/quiz_question.dart';
 import 'package:classtrack/features/quiz/models/quiz_submission.dart';
@@ -406,4 +408,258 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final Size viewport in const <Size>[Size(360, 800), Size(390, 844)]) {
+    testWidgets(
+      'Screen 07 & TeacherSubmissionReviewScreen render AI rubric evaluation, allow criterion override, and approve at ${viewport.width.toInt()}x${viewport.height.toInt()}',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockAttendanceRepository attendanceRepo =
+            MockAttendanceRepository();
+        final MockQuizRepository quizRepo = MockQuizRepository();
+
+        const EssayRubric rubric = EssayRubric(
+          rubricId: 'q_essay_ai_rubric_v1',
+          questionId: 'q_essay_ai',
+          quizId: 'quiz_ai_widget',
+          classId: 'class_cs402',
+          teacherId: 'teacher_fac_1042',
+          version: 1,
+          maximumMarks: 4,
+          criteria: <RubricCriterion>[
+            RubricCriterion(
+              criterionId: 'crit_1',
+              title: 'Concept Clarity',
+              description: 'Core definition explained.',
+              maxMarks: 2,
+              order: 0,
+            ),
+            RubricCriterion(
+              criterionId: 'crit_2',
+              title: 'Architecture Link',
+              description: 'Connects ViewModel to Repository.',
+              maxMarks: 2,
+              order: 1,
+            ),
+          ],
+          status: RubricStatus.approved,
+          approvedBy: 'teacher_fac_1042',
+        );
+
+        final List<QuizQuestion> questions = <QuizQuestion>[
+          QuizQuestion(
+            questionId: 'q_essay_ai',
+            order: 0,
+            prompt: 'Explain MVVM and Repository roles in ClassTrack.',
+            type: QuizQuestionType.essay,
+            points: 4,
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            rubric: rubric,
+          ),
+        ];
+
+        final Quiz savedQuiz = await quizRepo.createQuizWithQuestions(
+          quiz: const Quiz(
+            quizId: 'quiz_ai_widget',
+            sessionId: '',
+            classId: 'class_cs402',
+            teacherId: 'teacher_fac_1042',
+            title: 'AI Rubric Quiz',
+            questionCount: 1,
+            totalMarks: 4,
+          ),
+          questions: questions,
+        );
+        final AttendanceSession session = await attendanceRepo.startSession(
+          classId: 'class_cs402',
+          teacher: teacher,
+          mode: AttendanceSessionMode.locationRestrictedQuiz,
+          teacherLocation: const GeoPointData(
+            latitude: 30.0285,
+            longitude: 31.4912,
+          ),
+          allowedRadius: 25,
+          duration: const Duration(seconds: 120),
+          quizId: savedQuiz.quizId,
+        );
+        final Quiz boundQuiz = savedQuiz.copyWith(sessionId: session.sessionId);
+        final QuizSubmission submitted = await quizRepo.submitQuizAnswers(
+          quiz: boundQuiz,
+          questions: questions,
+          student: studentTariq,
+          questionAnswers: const <QuizQuestionAnswer>[
+            QuizQuestionAnswer(
+              questionId: 'q_essay_ai',
+              type: QuizQuestionType.essay,
+              textAnswer:
+                  'ViewModels expose ChangeNotifier state while Repositories talk to Firestore.',
+              requiresManualReview: true,
+              maxMarks: 4,
+            ),
+          ],
+        );
+        await attendanceRepo.submitAttendanceRecord(
+          session: session,
+          student: studentTariq,
+          studentLocation: const GeoPointData(
+            latitude: 30.02851,
+            longitude: 31.49121,
+          ),
+          quizScore: 0,
+          quizTotal: 1,
+        );
+        await attendanceRepo.closeSession(
+          sessionId: session.sessionId,
+          classId: 'class_cs402',
+        );
+        final AttendanceSession? closedSession = await attendanceRepo
+            .getSession(session.sessionId);
+
+        final String jobId = '${submitted.submissionId}_q_essay_ai';
+        quizRepo.seedAiJob(
+          AiGradingJob(
+            jobId: jobId,
+            submissionId: submitted.submissionId,
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: 'class_cs402',
+            teacherId: teacher.uid,
+            studentId: studentTariq.uid,
+            questionId: 'q_essay_ai',
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            status: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+        quizRepo.seedAiEvaluation(
+          AiEssayEvaluation(
+            evaluationId: jobId,
+            submissionId: submitted.submissionId,
+            quizId: boundQuiz.quizId,
+            sessionId: session.sessionId,
+            classId: 'class_cs402',
+            teacherId: teacher.uid,
+            studentId: studentTariq.uid,
+            questionId: 'q_essay_ai',
+            rubricId: rubric.rubricId,
+            rubricVersion: 1,
+            maximumMarks: 4,
+            evaluations: const <AiCriterionEvaluation>[
+              AiCriterionEvaluation(
+                criterionId: 'crit_1',
+                title: 'Concept Clarity',
+                maxMarks: 2,
+                result: AiCriterionResult.yes,
+                awardMarks: 2,
+                explanation: 'Clearly states ViewModel role.',
+                evidence: 'ViewModels expose ChangeNotifier state',
+              ),
+              AiCriterionEvaluation(
+                criterionId: 'crit_2',
+                title: 'Architecture Link',
+                maxMarks: 2,
+                result: AiCriterionResult.partial,
+                awardMarks: 1,
+                explanation: 'Mentions Firestore isolation but lacks DI note.',
+                missingConcepts: <String>['Constructor DI'],
+              ),
+            ],
+            proposedTotalMarks: 3,
+            generalFeedback: 'Strong overview, add constructor DI detail.',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            promptVersion: 'v1',
+            teacherApprovalStatus: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: AppProviders.createForTesting(
+              store: store,
+              attendanceRepository: attendanceRepo,
+              quizRepository: quizRepo,
+            ),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: LiveAttendanceDashboardScreen(
+                args: LiveDashboardArgs(
+                  classSummary: sampleClass,
+                  session: closedSession,
+                  teacher: teacher,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Quiz Results'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('AI READY · REVIEW'), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, -240));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('View Answers'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('AI Rubric Evaluation (v1)'), findsOneWidget);
+        expect(find.text('AWAITING APPROVAL'), findsOneWidget);
+        expect(find.text('Concept Clarity'), findsOneWidget);
+        expect(find.text('Architecture Link'), findsOneWidget);
+        expect(find.textContaining('Constructor DI'), findsOneWidget);
+        expect(
+          find.text('Approve Final Grade (3 / 4 pts)'),
+          findsOneWidget,
+        );
+
+        // Override second criterion from PARTIAL -> YES (3 -> 4 pts)
+        final Finder yesButtons = find.widgetWithText(ElevatedButton, 'YES');
+        await tester.drag(find.byType(ListView), const Offset(0, -450));
+        await tester.pumpAndSettle();
+        await Scrollable.ensureVisible(
+          tester.element(yesButtons.at(1)),
+          alignment: 0.3,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(yesButtons.at(1));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.text('Approve Final Grade (4 / 4 pts)'),
+          findsOneWidget,
+        );
+
+        await tester.drag(find.byType(ListView), const Offset(0, -350));
+        await tester.pumpAndSettle();
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Approve Final Grade (4 / 4 pts)')),
+          alignment: 0.3,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Approve Final Grade (4 / 4 pts)'));
+        await tester.pumpAndSettle();
+
+        expect(find.text('APPROVED'), findsOneWidget);
+        await tester.drag(find.byType(ListView), const Offset(0, 800));
+        await tester.pumpAndSettle();
+        expect(find.text('PASSED'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+
+        await tester.tap(find.text('Back to Quiz Results'));
+        await tester.pumpAndSettle();
+        expect(find.text('4 / 4 · 100%'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

@@ -13,6 +13,7 @@ import 'package:classtrack/features/error_edge_cases/models/system_error_case.da
 import 'package:classtrack/features/error_edge_cases/viewmodels/error_edge_case_viewmodel.dart';
 import 'package:classtrack/features/error_edge_cases/views/error_edge_case_screen.dart';
 import 'package:classtrack/features/error_edge_cases/views/error_edge_case_view.dart';
+import 'package:classtrack/features/quiz/models/ai_essay_evaluation.dart';
 import 'package:classtrack/features/quiz/models/quiz.dart';
 import 'package:classtrack/features/quiz/models/quiz_question.dart';
 import 'package:classtrack/features/quiz/models/quiz_submission.dart';
@@ -531,4 +532,253 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final Size viewport in const <Size>[Size(360, 800), Size(390, 844)]) {
+    testWidgets(
+      'Screen 12 hides unapproved AI marks while pending and shows approved rubric breakdown after approval at ${viewport.width.toInt()}x${viewport.height.toInt()}',
+      (WidgetTester tester) async {
+        tester.view.physicalSize = viewport;
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(() {
+          tester.view.resetPhysicalSize();
+          tester.view.resetDevicePixelRatio();
+        });
+
+        final MockClassTrackStore store = MockClassTrackStore();
+        final MockQuizRepository quizRepo = MockQuizRepository();
+        final ClassSummary cs402 = store.classes.first;
+        const AuthUser student = AuthUser(
+          uid: 'student_20231408',
+          fullName: 'Tariq Mansour',
+          role: UserRole.student,
+          academicId: '20231408',
+          email: 'tariq.mansour@nctu.edu.eg',
+        );
+
+        const Quiz quiz = Quiz(
+          quizId: 'quiz_student_ai_12',
+          sessionId: 'sess_ai_12',
+          classId: 'class_cs402',
+          teacherId: 'teacher_fac_1042',
+          title: 'Essay Result Verification',
+          questionCount: 1,
+          totalMarks: 10,
+          passingScorePercent: 60,
+        );
+        const List<QuizQuestion> questions = <QuizQuestion>[
+          QuizQuestion(
+            questionId: 'q_essay_12',
+            order: 0,
+            prompt: 'Compare ACID and BASE transactions.',
+            type: QuizQuestionType.essay,
+            points: 10,
+            sampleAnswer: 'ACID prioritizes strong consistency.',
+          ),
+        ];
+
+        final QuizSubmission pendingSubmission = QuizSubmission(
+          submissionId: 'sub_pending_12',
+          quizId: quiz.quizId,
+          sessionId: quiz.sessionId,
+          classId: cs402.id,
+          teacherId: teacher.uid,
+          studentId: student.uid,
+          studentName: student.fullName,
+          studentAcademicId: student.academicId,
+          answers: const <int>[-1],
+          questionAnswers: const <QuizQuestionAnswer>[
+            QuizQuestionAnswer(
+              questionId: 'q_essay_12',
+              type: QuizQuestionType.essay,
+              textAnswer: 'ACID ensures atomicity and isolation.',
+              requiresManualReview: true,
+              maxMarks: 10,
+            ),
+          ],
+          score: 0,
+          totalQuestions: 1,
+          earnedMarks: 0,
+          totalMarks: 10,
+          autoGradedMaxMarks: 0,
+          hasPendingManualReview: true,
+          passingScorePercent: 60,
+          passed: false,
+          submittedAt: DateTime(2026, 12, 18, 12, 0),
+        );
+
+        quizRepo.seedAiJob(
+          AiGradingJob(
+            jobId: '${pendingSubmission.submissionId}_q_essay_12',
+            submissionId: pendingSubmission.submissionId,
+            quizId: quiz.quizId,
+            sessionId: quiz.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            questionId: 'q_essay_12',
+            rubricId: 'rubric_1',
+            status: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+        // Unapproved AI evaluation MUST NOT leak to the student UI
+        quizRepo.seedAiEvaluation(
+          AiEssayEvaluation(
+            evaluationId: '${pendingSubmission.submissionId}_q_essay_12',
+            submissionId: pendingSubmission.submissionId,
+            quizId: quiz.quizId,
+            sessionId: quiz.sessionId,
+            classId: cs402.id,
+            teacherId: teacher.uid,
+            studentId: student.uid,
+            questionId: 'q_essay_12',
+            rubricId: 'rubric_1',
+            rubricVersion: 1,
+            maximumMarks: 10,
+            evaluations: const <AiCriterionEvaluation>[
+              AiCriterionEvaluation(
+                criterionId: 'c1',
+                title: 'ACID Explanation',
+                maxMarks: 10,
+                result: AiCriterionResult.partial,
+                awardMarks: 5,
+                explanation: 'Hidden unapproved AI explanation.',
+              ),
+            ],
+            proposedTotalMarks: 5,
+            generalFeedback: 'Hidden unapproved AI summary.',
+            provider: 'gemini',
+            model: 'gemini-2.5-flash',
+            promptVersion: 'v1',
+            teacherApprovalStatus: AiGradingJobStatus.awaitingTeacherApproval,
+          ),
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            providers: AppProviders.createForTesting(
+              store: store,
+              quizRepository: quizRepo,
+            ),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: QuizResultScreen(
+                args: QuizResultArgs(
+                  classSummary: cs402,
+                  quiz: quiz,
+                  questions: questions,
+                  submission: pendingSubmission,
+                  distanceMeters: 4,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('PRESENT · PENDING REVIEW'), findsOneWidget);
+        expect(find.text('Awaiting teacher approval'), findsWidgets);
+        // Unapproved marks & feedback must stay hidden
+        expect(find.text('Hidden unapproved AI explanation.'), findsNothing);
+        expect(find.text('Hidden unapproved AI summary.'), findsNothing);
+        expect(find.text('Approved Rubric Breakdown'), findsNothing);
+        expect(find.text('Reference Guide: ACID prioritizes strong consistency.'), findsNothing);
+        expect(tester.takeException(), isNull);
+
+        // Now render the finalized, teacher-approved partial-credit result
+        final QuizSubmission approvedSubmission = QuizSubmission(
+          submissionId: 'sub_approved_12',
+          quizId: quiz.quizId,
+          sessionId: quiz.sessionId,
+          classId: cs402.id,
+          teacherId: teacher.uid,
+          studentId: student.uid,
+          studentName: student.fullName,
+          studentAcademicId: student.academicId,
+          answers: const <int>[-1],
+          questionAnswers: <QuizQuestionAnswer>[
+            QuizQuestionAnswer(
+              questionId: 'q_essay_12',
+              type: QuizQuestionType.essay,
+              textAnswer: 'ACID ensures atomicity and isolation.',
+              isCorrect: null,
+              requiresManualReview: false,
+              earnedMarks: 7,
+              maxMarks: 10,
+              teacherFeedback: 'Solid ACID breakdown; expand BASE tradeoffs.',
+              approvedBy: teacher.uid,
+              approvedCriteriaFeedback: <AiCriterionEvaluation>[
+                AiCriterionEvaluation(
+                  criterionId: 'c1',
+                  title: 'ACID Properties',
+                  maxMarks: 6,
+                  result: AiCriterionResult.yes,
+                  awardMarks: 6,
+                  explanation: 'Covered Atomicity and Isolation clearly.',
+                  evidence: 'ACID ensures atomicity and isolation.',
+                ),
+                AiCriterionEvaluation(
+                  criterionId: 'c2',
+                  title: 'BASE Tradeoffs',
+                  maxMarks: 4,
+                  result: AiCriterionResult.partial,
+                  awardMarks: 1,
+                  teacherOverrideResult: AiCriterionResult.partial,
+                  finalAwardMarks: 1,
+                  explanation: 'Needs eventual consistency comparison.',
+                  missingConcepts: <String>['Eventual consistency'],
+                ),
+              ],
+            ),
+          ],
+          score: 0,
+          totalQuestions: 1,
+          earnedMarks: 7,
+          totalMarks: 10,
+          autoGradedMaxMarks: 10,
+          hasPendingManualReview: false,
+          passingScorePercent: 60,
+          passed: true,
+          submittedAt: DateTime(2026, 12, 18, 12, 0),
+        );
+
+        await tester.pumpWidget(
+          MultiProvider(
+            key: UniqueKey(),
+            providers: AppProviders.createForTesting(
+              store: store,
+              quizRepository: quizRepo,
+            ),
+            child: MaterialApp(
+              theme: AppTheme.darkTheme,
+              onGenerateRoute: AppRouter.onGenerateRoute,
+              home: QuizResultScreen(
+                args: QuizResultArgs(
+                  classSummary: cs402,
+                  quiz: quiz,
+                  questions: questions,
+                  submission: approvedSubmission,
+                  distanceMeters: 4,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('PRESENT · VERIFIED'), findsOneWidget);
+        expect(find.text('7 / 10 pts'), findsNWidgets(2));
+        expect(find.text('Instructor-Approved Feedback'), findsOneWidget);
+        expect(
+          find.text('Solid ACID breakdown; expand BASE tradeoffs.'),
+          findsOneWidget,
+        );
+        expect(find.text('Approved Rubric Breakdown'), findsOneWidget);
+        expect(find.text('ACID Properties'), findsOneWidget);
+        expect(find.text('BASE Tradeoffs'), findsOneWidget);
+        expect(find.textContaining('Eventual consistency'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }
