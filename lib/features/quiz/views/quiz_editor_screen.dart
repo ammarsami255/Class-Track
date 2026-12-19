@@ -8,6 +8,7 @@ import '../../../core/theme/app_typography.dart';
 import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/app_status_badge.dart';
 import '../../../core/widgets/state_feedback_views.dart';
+import '../../ai_question_generation/models/question_generation_models.dart';
 import '../../authentication/models/auth_user.dart';
 import '../../authentication/viewmodels/authentication_viewmodel.dart';
 import '../models/essay_rubric.dart';
@@ -101,6 +102,52 @@ class _QuizEditorScreenState extends State<QuizEditorScreen> {
     );
   }
 
+  Future<void> _openAiQuestionGenerator(QuizEditorViewModel viewModel) async {
+    FocusScope.of(context).unfocus();
+    final int capacity = viewModel.aiRemainingCapacity;
+    if (capacity <= 0) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Maximum of ${QuizEditorViewModel.maxQuestions} questions reached. Remove a question first.',
+            ),
+          ),
+        );
+      return;
+    }
+
+    final List<String> existingPrompts = viewModel.questions
+        .map((QuizDraftQuestion q) => q.prompt.trim())
+        .where((String p) => p.isNotEmpty)
+        .toList(growable: false);
+
+    final List<QuizDraftQuestion>? approved = await Navigator.of(context)
+        .pushNamed<List<QuizDraftQuestion>?>(
+          AppRoutes.aiQuestionGenerator,
+          arguments: AiQuestionGeneratorArgs(
+            classId: widget.args.classSummary.id,
+            courseCode: widget.args.classSummary.courseCode,
+            className: widget.args.classSummary.courseName,
+            existingPrompts: existingPrompts,
+            maxAddableQuestions: capacity,
+          ),
+        );
+
+    if (!mounted || approved == null || approved.isEmpty) return;
+    viewModel.appendGeneratedDraftQuestions(approved);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Added ${approved.length} approved question(s) to draft. Tap Save Quiz to publish.',
+          ),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final QuizEditorViewModel viewModel = context.watch<QuizEditorViewModel>();
@@ -137,6 +184,21 @@ class _QuizEditorScreenState extends State<QuizEditorScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
+                    // Isolated AI Draft Question Generator Entry
+                    AppSecondaryButton(
+                      key: const ValueKey<String>(
+                        'quiz_editor_generate_ai_btn',
+                      ),
+                      label: 'Generate with AI',
+                      icon: Icons.auto_awesome_outlined,
+                      backgroundColor: AppColors.secondary,
+                      minHeight: 42,
+                      onPressed: viewModel.isSaving
+                          ? null
+                          : () => _openAiQuestionGenerator(viewModel),
+                    ),
+                    const SizedBox(height: AppSpacing.sm + 4),
+
                     // Dynamic Question Stepper + Add Button
                     SizedBox(
                       height: 44,

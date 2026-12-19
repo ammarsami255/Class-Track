@@ -562,5 +562,46 @@ service cloud.firestore {
 
       allow delete: if false;
     }
+
+    // -------------------------------------------------------------------------
+    // question_generation_requests/{requestId}
+    // Isolated Spark-safe bridge for AI-powered quiz question draft generation.
+    // Completely separate from rubric suggestions & quizzes: teachers submit
+    // lecture topic/count requests; only trusted Node.js Admin SDK writes draft
+    // `questions`. Students have zero read/write access.
+    // -------------------------------------------------------------------------
+    match /question_generation_requests/{requestId} {
+      allow get: if isTeacher() && (
+        resource == null
+        || resource.data.teacherId == request.auth.uid
+      );
+
+      allow list: if isTeacher() && resource.data.teacherId == request.auth.uid;
+
+      allow create: if isTeacher()
+        && request.resource.data.requestId == requestId
+        && request.resource.data.teacherId == request.auth.uid
+        && isClassTeacher(request.resource.data.classId)
+        && request.resource.data.lectureTitle is string
+        && request.resource.data.lectureTitle.size() >= 2
+        && request.resource.data.lectureTitle.size() <= 300
+        && (!('lectureContext' in request.resource.data)
+          || (request.resource.data.lectureContext is string
+            && request.resource.data.lectureContext.size() <= 3000))
+        && request.resource.data.questionCount is int
+        && request.resource.data.questionCount >= 1
+        && request.resource.data.questionCount <= 20
+        && request.resource.data.allowedTypes is list
+        && request.resource.data.allowedTypes.size() >= 1
+        && request.resource.data.allowedTypes.size() <= 4
+        && (!('avoidPrompts' in request.resource.data)
+          || (request.resource.data.avoidPrompts is list
+            && request.resource.data.avoidPrompts.size() <= 30))
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && !('questions' in request.resource.data);
+
+      allow update, delete: if false;
+    }
   }
 }

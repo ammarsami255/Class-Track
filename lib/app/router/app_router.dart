@@ -15,6 +15,8 @@ import '../../features/class_details/views/class_details_screen.dart';
 import '../../features/class_history/models/class_history_models.dart';
 import '../../features/class_history/views/student_class_history_screen.dart';
 import '../../features/class_history/views/teacher_class_history_screen.dart';
+import '../../features/ai_question_generation/models/question_generation_models.dart';
+import '../../features/ai_question_generation/views/ai_question_generator_screen.dart';
 import '../../features/error_edge_cases/viewmodels/error_edge_case_viewmodel.dart';
 import '../../features/error_edge_cases/views/error_edge_case_screen.dart';
 import '../../features/profile_identity/views/profile_identity_screen.dart';
@@ -45,6 +47,7 @@ abstract final class AppRoutes {
   static const String qrScanner = '/qr-scanner';
   static const String mode1PunchIn = '/mode-1-punch-in';
   static const String quizEditor = '/quiz-editor';
+  static const String aiQuestionGenerator = '/ai-question-generator';
   static const String locationQuiz = '/location-quiz';
   static const String quizResult = '/quiz-result';
   static const String submissionReview = '/submission-review';
@@ -284,6 +287,19 @@ abstract final class AppRouter {
                 ? rawArgs
                 : const ErrorEdgeCaseArgs(showStateSelector: true),
           ),
+        );
+
+      case AppRoutes.aiQuestionGenerator:
+        final Object? rawArgs = settings.arguments;
+        if (rawArgs is! AiQuestionGeneratorArgs) {
+          return MaterialPageRoute<List<QuizDraftQuestion>?>(
+            settings: settings,
+            builder: (_) => const ClassDetailsScreen(classId: ''),
+          );
+        }
+        return MaterialPageRoute<List<QuizDraftQuestion>?>(
+          settings: settings,
+          builder: (_) => AiQuestionGeneratorScreen(args: rawArgs),
         );
 
       default:

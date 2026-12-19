@@ -166,3 +166,12 @@ The deployed `firestore.rules` protects all 8 top-level collections plus the `qu
 
 Existing `quiz_submissions/{sessionId}_{studentId}` documents optionally store `approvedCriteriaFeedback`, `teacherFeedback`, and `approvedBy` inside approved Essay `questionAnswers` items while preserving 100% compatibility with MCQ, True/False, Short Answer, Fill-in-Blanks, Matching, and manual `Right` / `False` Essay grading.
 
+---
+
+## 8. Isolated AI Quiz Question Generation Collection & Rules (`AIQG-01`)
+
+| Collection | Document ID Format | Client Access Summary | Backend / Worker Role |
+|---|---|---|---|
+| `question_generation_requests` | Random auto-ID | **Teacher only** (`get`/`list` own `teacherId` requests; `create` validated `pending` request with `lectureTitle` 2–300 chars, `questionCount` integer `1..20`, `allowedTypes` 1–4 items, and no pre-populated `questions`); `update`/`delete`: `false`. **Students**: zero access (`false`). | Completely isolated Spark-safe local Node.js worker (`backend/ai-question-generation/`) claims `pending` requests transactionally via Firebase Admin SDK, calls `@google/genai` with its own isolated API key/config, enforces exact `questionCount` & schema validation, and writes `questions` back onto the request doc only (never writing directly to `quizzes`). |
+
+

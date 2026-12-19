@@ -1,0 +1,20 @@
+{
+  "name": "classtrack-ai-question-generation-service",
+  "version": "1.0.0",
+  "description": "Standalone Spark-compatible Node.js AI Quiz Question Generation service for ClassTrack (strictly isolated from Essay Grading & Criteria Suggestion).",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@google/genai": "^1.30.0",
+    "dotenv": "^16.4.7",
+    "firebase-admin": "^13.6.0",
+    "zod": "^3.25.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

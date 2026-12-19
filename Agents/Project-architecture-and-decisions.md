@@ -50,6 +50,7 @@ lib/
     ├── attendance/                                # COMPLETE: Models/Repos + Feature 05 StartSession, 07 LiveDashboard, 10 Mode1PunchIn
     ├── student_classes/                           # COMPLETE: StudentClassesHomeScreen (`08` w/ Open Session + History CTAs), StudentClassesViewModel, StudentEnrolledClassItem
     ├── qr_scanner/                                # COMPLETE: QrCodeScannerScreen (`09` ML Kit `mobile_scanner`), QrScannerViewModel
+    ├── ai_question_generation/                    # COMPLETE (Isolated): AI Draft Quiz Question Generator UI, ViewModel, Models & Repos
     └── quiz/                                      # COMPLETE: Models/Repos + Dynamic Feature 06 QuizEditor, 11 LocationQuiz, 12 QuizResult
 ```
 
@@ -170,3 +171,10 @@ All seven repository interfaces live in feature folders and have both **Firebase
 - **Spark-Compatible Worker Pipeline:**
   `Flutter App (Rubric Approval / Student Essay Submit) -> Cloud Firestore -> Local Node.js Worker (backend/ai-grading/, Firebase Admin SDK) -> LlmProvider Abstraction (GeminiLlmProvider via @google/genai) -> Strict Zod + Rubric ID Validation + YES/PARTIAL/NO Backend Math (100% / 50% / 0%) -> Cloud Firestore (ai_evaluations, ai_grading_jobs) -> Teacher Review & Override (TeacherSubmissionReviewScreen) -> Student Safe Views (QuizResultScreen)`.
 - **Security & Operational Boundaries:** AI evaluates **Essay** questions only; LLM API keys live exclusively in `backend/ai-grading/.env` (excluded from Git and Flutter); student answers are delimited inside `<untrusted_student_answer>` tags; workers claim jobs transactionally and never overwrite teacher-approved evaluations. Automatic background grading pauses while the local Node.js worker is offline and resumes safely on restart.
+
+---
+
+## AI Quiz Question Generation Architecture (Strictly Isolated Feature `AIQG-01`)
+
+- **Complete Isolation From Criteria Suggestion:** `lib/features/ai_question_generation/` and `backend/ai-question-generation/` maintain separate models (`GeneratedQuestionDraft`, `QuizGenerationRequestParams`), separate repository interfaces (`QuestionGenerationRepository`, `FirestoreQuestionGenerationRepository`, `MockQuestionGenerationRepository`), separate ViewModel (`QuestionGenerationViewModel`), separate UI (`AiQuestionGeneratorScreen` via `AppRoutes.aiQuestionGenerator`), separate Node.js worker/prompts/Gemini client/key config (`backend/ai-question-generation/`), and a dedicated Firestore collection (`question_generation_requests`). Neither feature imports, shares code with, or depends on `backend/ai-grading/`, `rubric_suggestion_requests`, or `suggestRubricWithAi`.
+- **Spark-Safe Pipeline & Mandatory Explicit Approval:** `QuizEditorScreen` launches `AiQuestionGeneratorScreen` on demand via `"Generate with AI"`, validates lecture title and configurable count (`1..20`) on both Flutter and Node.js backend, verifies exact count, uniqueness, options, and answer bounds via Zod + Dart validation, lets teachers edit, delete, or regenerate individual/all drafts, and merges drafts into `QuizEditorViewModel` ONLY upon explicit teacher **Approve & Add** (still not persisted to `quizzes` until explicit **Save Quiz**).

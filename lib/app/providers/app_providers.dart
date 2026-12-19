@@ -23,6 +23,10 @@ import '../../features/class_details/viewmodels/class_details_viewmodel.dart';
 import '../../features/class_history/viewmodels/student_class_history_viewmodel.dart';
 import '../../features/class_history/viewmodels/teacher_class_history_viewmodel.dart';
 import '../../features/error_edge_cases/viewmodels/error_edge_case_viewmodel.dart';
+import '../../features/ai_question_generation/repositories/firestore_question_generation_repository.dart';
+import '../../features/ai_question_generation/repositories/mock_question_generation_repository.dart';
+import '../../features/ai_question_generation/repositories/question_generation_repository.dart';
+import '../../features/ai_question_generation/viewmodels/question_generation_viewmodel.dart';
 import '../../features/profile_identity/repositories/firebase_profile_repository.dart';
 import '../../features/profile_identity/repositories/mock_profile_repository.dart';
 import '../../features/profile_identity/repositories/profile_repository.dart';
@@ -57,6 +61,7 @@ abstract final class AppProviders {
     EnrollmentRepository? enrollmentRepository,
     AttendanceRepository? attendanceRepository,
     QuizRepository? quizRepository,
+    QuestionGenerationRepository? questionGenerationRepository,
   }) {
     final FirebaseAuth firebaseAuth = FirebaseAuth.instance;
     final FirebaseFirestore firestore = FirebaseFirestore.instance;
@@ -84,6 +89,9 @@ abstract final class AppProviders {
         attendanceRepository ?? FirestoreAttendanceRepository(firestore);
     final QuizRepository resolvedQuizRepo =
         quizRepository ?? FirestoreQuizRepository(firestore);
+    final QuestionGenerationRepository resolvedQuestionGenRepo =
+        questionGenerationRepository ??
+        FirestoreQuestionGenerationRepository(firestore, firebaseAuth);
 
     return _buildProviders(
       permissionsService: resolvedPermissions,
@@ -96,6 +104,7 @@ abstract final class AppProviders {
       enrollmentRepository: resolvedEnrollmentRepo,
       attendanceRepository: resolvedAttendanceRepo,
       quizRepository: resolvedQuizRepo,
+      questionGenerationRepository: resolvedQuestionGenRepo,
     );
   }
 
@@ -111,6 +120,7 @@ abstract final class AppProviders {
     EnrollmentRepository? enrollmentRepository,
     AttendanceRepository? attendanceRepository,
     QuizRepository? quizRepository,
+    QuestionGenerationRepository? questionGenerationRepository,
     Duration simulatedLatency = Duration.zero,
   }) {
     final MockClassTrackStore resolvedStore = store ?? MockClassTrackStore();
@@ -143,6 +153,9 @@ abstract final class AppProviders {
         attendanceRepository ?? MockAttendanceRepository(resolvedStore);
     final QuizRepository resolvedQuizRepo =
         quizRepository ?? MockQuizRepository();
+    final QuestionGenerationRepository resolvedQuestionGenRepo =
+        questionGenerationRepository ??
+        MockQuestionGenerationRepository(simulatedLatency: simulatedLatency);
 
     return _buildProviders(
       permissionsService: resolvedPermissions,
@@ -155,6 +168,7 @@ abstract final class AppProviders {
       enrollmentRepository: resolvedEnrollmentRepo,
       attendanceRepository: resolvedAttendanceRepo,
       quizRepository: resolvedQuizRepo,
+      questionGenerationRepository: resolvedQuestionGenRepo,
     );
   }
 
@@ -169,6 +183,7 @@ abstract final class AppProviders {
     required EnrollmentRepository enrollmentRepository,
     required AttendanceRepository attendanceRepository,
     required QuizRepository quizRepository,
+    required QuestionGenerationRepository questionGenerationRepository,
   }) {
     return <SingleChildWidget>[
       Provider<DevicePermissionsService>.value(value: permissionsService),
@@ -185,6 +200,9 @@ abstract final class AppProviders {
       Provider<EnrollmentRepository>.value(value: enrollmentRepository),
       Provider<AttendanceRepository>.value(value: attendanceRepository),
       Provider<QuizRepository>.value(value: quizRepository),
+      Provider<QuestionGenerationRepository>.value(
+        value: questionGenerationRepository,
+      ),
       ChangeNotifierProvider<AuthenticationViewModel>(
         create: (_) => AuthenticationViewModel(authRepository),
       ),
@@ -214,6 +232,10 @@ abstract final class AppProviders {
       ),
       ChangeNotifierProvider<QuizEditorViewModel>(
         create: (_) => QuizEditorViewModel(quizRepository),
+      ),
+      ChangeNotifierProvider<QuestionGenerationViewModel>(
+        create: (_) =>
+            QuestionGenerationViewModel(questionGenerationRepository),
       ),
       ChangeNotifierProvider<SubmissionReviewViewModel>(
         create: (_) => SubmissionReviewViewModel(

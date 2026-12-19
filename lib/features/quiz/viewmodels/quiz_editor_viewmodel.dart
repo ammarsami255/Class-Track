@@ -275,6 +275,64 @@ class QuizEditorViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool get _hasOnlyBlankPlaceholders => _questions.every(
+    (QuizDraftQuestion q) =>
+        q.prompt.trim().isEmpty &&
+        q.title.trim().isEmpty &&
+        q.options.every((String o) => o.trim().isEmpty) &&
+        q.acceptedAnswers.every((String a) => a.trim().isEmpty) &&
+        q.sampleAnswer.trim().isEmpty &&
+        q.explanation.trim().isEmpty &&
+        q.matchingPairs.every(
+          (QuizMatchingPair p) =>
+              p.leftItem.trim().isEmpty && p.rightItem.trim().isEmpty,
+        ),
+  );
+
+  /// Capacity remaining before hitting [maxQuestions], or full capacity when
+  /// only untouched starter placeholders exist.
+  int get aiRemainingCapacity =>
+      _hasOnlyBlankPlaceholders ? maxQuestions : maxQuestions - _questions.length;
+
+  /// Appends explicitly approved draft questions (or replaces blank placeholders)
+  /// without saving to Firestore until the teacher clicks Save Quiz.
+  void appendGeneratedDraftQuestions(List<QuizDraftQuestion> approved) {
+    if (approved.isEmpty) return;
+
+    if (_hasOnlyBlankPlaceholders) {
+      final int takeCount = approved.length.clamp(0, maxQuestions);
+      _questions = <QuizDraftQuestion>[];
+      for (int i = 0; i < takeCount; i++) {
+        _questions.add(
+          approved[i].copyWith(questionId: _allocateQuestionId()),
+        );
+      }
+      _activeQuestionIndex = 0;
+      _errorMessage = null;
+      notifyListeners();
+      return;
+    }
+
+    final int availableSlots = maxQuestions - _questions.length;
+    if (availableSlots <= 0) {
+      _errorMessage =
+          'Maximum of $maxQuestions questions reached. Remove a question first.';
+      notifyListeners();
+      return;
+    }
+
+    final int firstInsertedIndex = _questions.length;
+    final int takeCount = approved.length.clamp(0, availableSlots);
+    for (int i = 0; i < takeCount; i++) {
+      _questions.add(
+        approved[i].copyWith(questionId: _allocateQuestionId()),
+      );
+    }
+    _activeQuestionIndex = firstInsertedIndex;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------------------
   // Active Question Configuration & Type Adaptation
   // ---------------------------------------------------------------------------

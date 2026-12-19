@@ -60,6 +60,9 @@ Api_KEY.txt
 *service*account*.json
 *adminsdk*.json
 *firebase-adminsdk*.json
+backend/ai-question-generation/*.json
+!backend/ai-question-generation/package.json
+!backend/ai-question-generation/package-lock.json
 *.jks
 *.keystore
 *.p12
